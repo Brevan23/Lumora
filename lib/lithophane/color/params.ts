@@ -1,9 +1,15 @@
-// Color (CMY + White) lithophane parameters, modelled on Lithophane Maker's
-// decoded output: a FINE white luminance relief (detail + brightness, like a
-// normal lithophane) on top of a flat white base that has a COARSE, thin C/M/Y
-// band EMBEDDED inside it (hue). Luminance hi-res + chroma lo-res reads as a
-// sharp colour image, and embedding the colour keeps the panel thin (≤ maxThickness).
-// Printed on a Bambu AMS (4 filaments). Deterministic: same image+params → same output.
+// Color (CMY + White) lithophane parameters — physically-grounded subtractive
+// design (see optics.ts). The colour is SANDWICHED between two white layers:
+//
+//   [LED] ── flat white base ── Cyan ── Magenta ── Yellow ── white cap ── [viewer]
+//
+// The fine per-pixel C/M/Y stack carries BOTH hue and brightness (dark pixel =
+// thick colorant = little light; bright pixel = ~no colorant = white shows
+// through). The white base evens the backlight; the thin CONSTANT white cap
+// diffuses/blends the colours and reads near-white when unlit — like the
+// reference tool. Both whites are thin + constant, so they blend WITHOUT the
+// wash-out the old thick VARIABLE relief caused. Printed on a Bambu AMS
+// (4 filaments: W/C/M/Y). Deterministic: same image + params → same output.
 
 export type ColorOrientation = "portrait" | "landscape";
 
@@ -20,40 +26,41 @@ export interface ColorLithophaneParams {
   /** Plate height, mm. */
   heightMm: number;
   /**
-   * Fine grid resolution (samples/mm) for the WHITE luminance relief — carries
-   * the image detail. Lithophane Maker uses 0.25 mm (= 4/mm); the relief uses an
-   * efficient flat-back mesh so this stays reasonable despite the fine grid.
+   * Colour grid resolution (samples/mm). The C/M/Y stack carries hue AND
+   * luminance, so this is the DETAIL knob. ~2/mm reads sharp; higher = larger
+   * files. Dithering hides layer steps, so this need not be huge.
    */
-  lithophaneSamplesPerMm: number;
-  /** Colour block size, mm (~0.8 mm) — chroma is nozzle-limited and coarse. */
-  colorBlockMm: number;
-  /** Printed layer height, mm — the colour quantisation grid; match the slice setting. */
+  colorSamplesPerMm: number;
+  /** Printed layer height, mm — the thickness quantisation grid; match the slice setting. */
   layerHeightMm: number;
   /**
-   * Flat white diffuser base thickness, mm. The colour band is EMBEDDED inside
-   * this base ([colorInsetMm, colorInsetMm+colorBandMaxMm]), and the relief sits
-   * flush on top of the base at z = whiteBaseMm. Requires
-   * colorInsetMm + colorBandMaxMm ≤ whiteBaseMm.
+   * Flat white diffuser base thickness, mm (LED side). Constant + thin: evens
+   * the backlight without scattering colour away. Thin so highlights stay bright.
    */
   whiteBaseMm: number;
-  /** Height above the bottom where the embedded colour band starts, mm (white below it). */
-  colorInsetMm: number;
-  /** Max combined thickness of the embedded C+M+Y colour band, mm (kept thin). */
-  colorBandMaxMm: number;
   /**
-   * Relief thickness at the brightest pixel (thin → most light), mm. Near 0 so
-   * bright areas are genuinely bright — the white base provides the material.
+   * White cap thickness, mm (viewer side). CONSTANT (conformal over the colour),
+   * NOT a variable relief. Diffuses/blends adjacent colours and reads near-white
+   * when unlit. Bigger = whiter-when-off + more blend, but more wash — keep thin.
    */
-  minThicknessMm: number;
-  /** Total panel thickness at the darkest pixel (base + max relief), mm. */
-  maxThicknessMm: number;
-  /** Midtone gamma for the luminance relief (the backlit look). */
-  gamma: number;
-  /** Gentle contrast on the colorant amount (1.0 = linear; <1 deepens, >1 lightens). */
-  colorGamma: number;
-  /** Floor for a non-zero colour channel, in layers. Keep at 1: forcing a higher
-   *  floor inflates a colour's weakest channel and washes the hue back to gray. */
-  minColorLayers: number;
+  whiteCapMm: number;
+  /** Max colorant thickness per channel, mm (the darkest a channel can get). */
+  maxColorMmPerChannel: number;
+  /**
+   * Colorant optical density per mm (base-10). Calibration knob: higher = more
+   * saturated / less colorant needed. Shared by geometry AND preview (optics.ts).
+   */
+  kColor: number;
+  /** White brightness attenuation per mm (base-10) — preview/exposure only. */
+  kWhite: number;
+  /** White scatter → desaturation per mm (base-10) — preview only. */
+  kScatter: number;
+  /** Transmittance floor; a finite colorant stack can't reach true black. */
+  tMinTransmit: number;
+  /** Extra chroma boost before the colour maths (1 = none; >1 = punchier). */
+  saturation: number;
+  /** Floyd–Steinberg dither the per-channel layer counts (removes banding). */
+  dither: boolean;
   /** Mirror left↔right (flip on the first test print if the result is reversed). */
   mirror: boolean;
 }
@@ -61,21 +68,22 @@ export interface ColorLithophaneParams {
 export const DEFAULT_COLOR_PARAMS: ColorLithophaneParams = {
   widthMm: 144,
   heightMm: 108,
-  // 4/mm (0.25 mm) matches Lithophane Maker's relief detail; the flat-back relief
-  // mesh keeps it ~25 MB despite the fine grid.
-  lithophaneSamplesPerMm: 4,
-  colorBlockMm: 0.8,
+  colorSamplesPerMm: 2,
   layerHeightMm: 0.1,
-  // 0.8 mm base with colour embedded in [0.2, 0.7] and a 0.1 mm white cap above it;
-  // the relief on top maxes the panel at maxThicknessMm (2.7 mm), like the website.
-  whiteBaseMm: 0.8,
-  colorInsetMm: 0.2,
-  colorBandMaxMm: 0.5,
-  minThicknessMm: 0.1,
-  maxThicknessMm: 2.7,
-  gamma: 1.2,
-  colorGamma: 1.0,
-  minColorLayers: 1,
+  // ~0.7mm total constant white (0.4 base + 0.3 cap): blends nicely while
+  // staying saturated. Both are whole-layer multiples (4 + 3 layers) so every
+  // surface lands on the 0.1mm slice grid.
+  whiteBaseMm: 0.4,
+  whiteCapMm: 0.3,
+  maxColorMmPerChannel: 1.3,
+  // Calibration defaults — tuned to look right out of the box; refine to the real
+  // filaments + LED with a printed swatch later.
+  kColor: 1.5,
+  kWhite: 0.5,
+  kScatter: 0.34,
+  tMinTransmit: 0.045,
+  saturation: 1.15,
+  dither: true,
   mirror: false,
 };
 
@@ -89,9 +97,9 @@ export const COLOR_DIMS: Record<
 };
 
 /**
- * Filament stack from the backlight outward: white base (with C/M/Y embedded),
- * then the white relief on top. Display colours are plausible translucent CMYW
- * values — adjust to the actual spools (only affects the slicer tint).
+ * Filament stack: white (base + cap) sandwiching Cyan/Magenta/Yellow. Display
+ * colours are plausible translucent CMYW values — adjust to the actual spools
+ * (only affects the slicer tint).
  */
 export const FILAMENTS: {
   white: FilamentSpec;

@@ -1,9 +1,18 @@
 import { decode } from "jpeg-js";
+import { srgbToLinear, linearToSrgb } from "./optics";
 
 // RGB front-end of the colour pipeline. The uploaded photo is already a baked,
 // upright JPEG (the in-browser crop applies EXIF orientation and exports JPEG),
 // so orientation is handled client-side. Here we cover-fit + centre-crop the
 // decoded RGBA to the colour grid and return per-channel sRGB in [0,1].
+//
+// Downsampling is a LIGHT integration, so we average in LINEAR light (not in
+// gamma-encoded sRGB) and re-encode the cell mean to sRGB — averaging sRGB
+// directly would darken/desaturate high-contrast cells (mean of gamma ≠ gamma of
+// mean). A 256-entry LUT keeps the per-source-pixel linearisation cheap.
+
+const SRGB_TO_LINEAR = new Float32Array(256);
+for (let i = 0; i < 256; i++) SRGB_TO_LINEAR[i] = srgbToLinear(i / 255);
 
 export interface ColorContent {
   /** Grid columns (vertices across). */
@@ -64,18 +73,19 @@ export function processImageToColor(
       for (let sy = sy0; sy < sy1; sy++) {
         let o = (sy * sw + sx0) * 4;
         for (let sx = sx0; sx < sx1; sx++) {
-          rs += px[o];
-          gs += px[o + 1];
-          bs += px[o + 2];
+          rs += SRGB_TO_LINEAR[px[o]]; // accumulate in LINEAR light
+          gs += SRGB_TO_LINEAR[px[o + 1]];
+          bs += SRGB_TO_LINEAR[px[o + 2]];
           o += 4;
           c++;
         }
       }
       const idx = ty * gw + tx;
       if (c) {
-        r[idx] = rs / c / 255;
-        g[idx] = gs / c / 255;
-        b[idx] = bs / c / 255;
+        // Average in linear, re-encode the cell mean to sRGB for the interface.
+        r[idx] = linearToSrgb(rs / c);
+        g[idx] = linearToSrgb(gs / c);
+        b[idx] = linearToSrgb(bs / c);
       }
     }
   }

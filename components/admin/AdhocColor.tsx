@@ -86,6 +86,7 @@ export function AdhocColor() {
         throw new Error(data.error ?? "Generation failed.");
       }
 
+      const warning = res.headers.get("X-Litho-Warning");
       const blob = await res.blob();
       const filename = `color-lithophane-${orientation}.zip`;
       const url = URL.createObjectURL(blob);
@@ -96,7 +97,7 @@ export function AdhocColor() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      setDone(filename);
+      setDone(warning ? `${filename} — note: ${warning}` : filename);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Generation failed.");
     } finally {
@@ -112,8 +113,8 @@ export function AdhocColor() {
       <p className="mt-1 text-sm text-muted">
         Full-colour (Cyan/Magenta/Yellow + White) lithophane at 144 × 108 mm for
         a Bambu AMS. Upload a JPG, PNG, or iPhone HEIC and a ZIP downloads with a
-        ready-to-slice 3MF, the four per-colour STLs, a colour preview, and
-        printing instructions.
+        ready-to-slice 3MF (four pre-aligned parts: White/Cyan/Magenta/Yellow), a
+        colour preview, and printing instructions.
       </p>
 
       <input

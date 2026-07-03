@@ -1,164 +1,108 @@
 import type { ColorContent } from "./image";
 import type { ColorLithophaneParams } from "./params";
+import { channelThickness, srgbToLinear } from "./optics";
 
-// Dual-resolution fields, following Lithophane Maker's decoded layout:
-//   white base [0, whiteBaseMm] with a COARSE, thin C/M/Y band EMBEDDED inside it
-//   at [colorInsetMm, colorInsetMm+stack] (hue), capped by white up to whiteBaseMm;
-//   then a FINE white luminance relief on top with a FLAT floor at whiteBaseMm
-//   (detail/brightness). Embedding the colour keeps the panel thin (≤ maxThickness),
-//   and a flat relief floor lets the relief use an efficient flat-back mesh.
+// Photo → per-pixel Cyan/Magenta/Yellow colorant thicknesses on a single fine
+// grid, following the subtractive optics in optics.ts. Each channel's thickness
+// is quantised to whole layers, with optional Floyd–Steinberg error diffusion so
+// smooth gradients don't posterise into visible bands. The three tops define the
+// stacked colour slabs; `whiteBaseMm` is the flat diffuser they sit on.
 
 export interface ColorFields {
-  // --- coarse colour grid (drives the embedded C/M/Y slabs) ---
-  cnxv: number;
-  cnyv: number;
-  cyanTop: Float32Array; // coarse: colorInsetMm + tC
-  magentaTop: Float32Array; // coarse: + tM
-  colorTop: Float32Array; // coarse: + tY  (top of the embedded colour)
-  // --- fine relief grid (the white luminance relief; flat floor at whiteBaseMm) ---
   nxv: number;
   nyv: number;
-  reliefTop: Float32Array; // fine: whiteBaseMm + relief thickness
   whiteBaseMm: number;
-  // --- preview (fine) ---
-  bright: Float32Array; // luminance [0,1]
-  cUsed: Float32Array;
-  mUsed: Float32Array;
-  yUsed: Float32Array;
+  /** Stacked tops (mm), row-major: cyan = [whiteBase, cyanTop], magenta = */
+  cyanTop: Float32Array; //   [cyanTop, magentaTop], yellow = [magentaTop, yellowTop].
+  magentaTop: Float32Array;
+  yellowTop: Float32Array;
+  /** Quantised per-channel colorant thickness (mm) — for the preview + stats. */
+  tCyan: Float32Array;
+  tMagenta: Float32Array;
+  tYellow: Float32Array;
+}
+
+/** Boost chroma around the pixel's own luminance (keeps brightness, adds punch). */
+function saturate(r: number, g: number, b: number, s: number): [number, number, number] {
+  if (s === 1) return [r, g, b];
+  const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const f = (c: number) => Math.min(Math.max(y + (c - y) * s, 0), 1);
+  return [f(r), f(g), f(b)];
 }
 
 export function buildColorFields(
-  coarse: ColorContent,
-  fineLum: Float32Array,
-  fineNxv: number,
-  fineNyv: number,
+  rgb: ColorContent,
+  nxv: number,
+  nyv: number,
   p: ColorLithophaneParams,
 ): ColorFields {
-  const cnxv = coarse.width;
-  const cnyv = coarse.height;
-  const nc = cnxv * cnyv;
-  const {
-    layerHeightMm: lh,
-    colorBandMaxMm: band,
-    whiteBaseMm: wb,
-    colorInsetMm: inset,
-    minThicknessMm: minT,
-    maxThicknessMm: maxT,
-    colorGamma: cg,
-  } = p;
+  const n = nxv * nyv;
+  const lh = p.layerHeightMm;
 
-  // Subtractive colorant amount per channel (more where the channel is darker),
-  // gently from sRGB so the image survives. `colorGamma` is a tunable contrast.
-  const colorant = (v: number): number => {
-    let a = 1 - v;
-    if (a < 0) a = 0;
-    else if (a > 1) a = 1;
-    return cg === 1 ? a : Math.pow(a, cg);
-  };
-  const quant = (t: number): number => {
-    let layers = Math.round(t / lh);
-    if (layers <= 0) return 0;
-    if (layers < p.minColorLayers) layers = p.minColorLayers;
-    return layers * lh;
-  };
+  // 1) Per-channel TARGET colorant thickness, expressed in (fractional) layers.
+  const layersC = new Float32Array(n);
+  const layersM = new Float32Array(n);
+  const layersY = new Float32Array(n);
+  for (let j = 0; j < nyv; j++) {
+    for (let i = 0; i < nxv; i++) {
+      const dst = j * nxv + i;
+      const src = j * nxv + (p.mirror ? nxv - 1 - i : i);
+      const [r, g, b] = saturate(rgb.r[src], rgb.g[src], rgb.b[src], p.saturation);
+      layersC[dst] = channelThickness(srgbToLinear(r), p) / lh; // cyan ← red
+      layersM[dst] = channelThickness(srgbToLinear(g), p) / lh; // magenta ← green
+      layersY[dst] = channelThickness(srgbToLinear(b), p) / lh; // yellow ← blue
+    }
+  }
 
-  // --- coarse colour tops (relative to the embedded band start = colorInsetMm) ---
-  const cyanTop = new Float32Array(nc);
-  const magentaTop = new Float32Array(nc);
-  const colorTop = new Float32Array(nc);
-  const cFrac = new Float32Array(nc);
-  const mFrac = new Float32Array(nc);
-  const yFrac = new Float32Array(nc);
-  for (let j = 0; j < cnyv; j++) {
-    for (let i = 0; i < cnxv; i++) {
-      const dst = j * cnxv + i;
-      const src = j * cnxv + (p.mirror ? cnxv - 1 - i : i);
-      let tc = colorant(coarse.r[src]) * band;
-      let tm = colorant(coarse.g[src]) * band;
-      let ty = colorant(coarse.b[src]) * band;
-      // Fit the C+M+Y stack into the band (preserves hue ratio, fills the band).
-      const sum = tc + tm + ty;
-      if (sum > band && sum > 0) {
-        const k = band / sum;
-        tc *= k;
-        tm *= k;
-        ty *= k;
+  // 2) Quantise to whole layers (optionally error-diffused to hide banding).
+  const tCyan = quantizeField(layersC, nxv, nyv, lh, p.dither);
+  const tMagenta = quantizeField(layersM, nxv, nyv, lh, p.dither);
+  const tYellow = quantizeField(layersY, nxv, nyv, lh, p.dither);
+
+  // 3) Stack the tops on the flat white base.
+  const cyanTop = new Float32Array(n);
+  const magentaTop = new Float32Array(n);
+  const yellowTop = new Float32Array(n);
+  for (let k = 0; k < n; k++) {
+    cyanTop[k] = p.whiteBaseMm + tCyan[k];
+    magentaTop[k] = cyanTop[k] + tMagenta[k];
+    yellowTop[k] = magentaTop[k] + tYellow[k];
+  }
+
+  return { nxv, nyv, whiteBaseMm: p.whiteBaseMm, cyanTop, magentaTop, yellowTop, tCyan, tMagenta, tYellow };
+}
+
+/** Round a fractional-layer field to whole layers → mm. Floyd–Steinberg when dithering. */
+function quantizeField(
+  layers: Float32Array,
+  w: number,
+  h: number,
+  lh: number,
+  dither: boolean,
+): Float32Array {
+  const out = new Float32Array(w * h);
+  if (!dither) {
+    for (let k = 0; k < layers.length; k++) {
+      const nLayers = Math.max(0, Math.round(layers[k]));
+      out[k] = nLayers * lh;
+    }
+    return out;
+  }
+  const err = Float32Array.from(layers);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const want = err[i];
+      const got = Math.max(0, Math.round(want));
+      out[i] = got * lh;
+      const e = want - got;
+      if (x + 1 < w) err[i + 1] += (e * 7) / 16;
+      if (y + 1 < h) {
+        if (x > 0) err[i + w - 1] += (e * 3) / 16;
+        err[i + w] += (e * 5) / 16;
+        if (x + 1 < w) err[i + w + 1] += (e * 1) / 16;
       }
-      tc = quant(tc);
-      tm = quant(tm);
-      ty = quant(ty);
-      const ct = inset + tc;
-      const mt = ct + tm;
-      const yt = mt + ty;
-      cyanTop[dst] = ct;
-      magentaTop[dst] = mt;
-      colorTop[dst] = yt;
-      cFrac[dst] = band > 0 ? tc / band : 0;
-      mFrac[dst] = band > 0 ? tm / band : 0;
-      yFrac[dst] = band > 0 ? ty / band : 0;
     }
   }
-
-  // Bilinear sample of a coarse field at normalised (u,v) in [0,1].
-  const sample = (arr: Float32Array, u: number, v: number): number => {
-    const cx = u * (cnxv - 1);
-    const cy = v * (cnyv - 1);
-    let i0 = Math.floor(cx);
-    let j0 = Math.floor(cy);
-    if (i0 < 0) i0 = 0;
-    else if (cnxv >= 2 && i0 > cnxv - 2) i0 = cnxv - 2;
-    if (j0 < 0) j0 = 0;
-    else if (cnyv >= 2 && j0 > cnyv - 2) j0 = cnyv - 2;
-    const i1 = Math.min(i0 + 1, cnxv - 1);
-    const j1 = Math.min(j0 + 1, cnyv - 1);
-    const fx = cx - i0;
-    const fy = cy - j0;
-    const a = arr[j0 * cnxv + i0];
-    const b = arr[j0 * cnxv + i1];
-    const c = arr[j1 * cnxv + i0];
-    const d = arr[j1 * cnxv + i1];
-    return a * (1 - fx) * (1 - fy) + b * fx * (1 - fy) + c * (1 - fx) * fy + d * fx * fy;
-  };
-
-  // --- fine relief (flat floor at whiteBaseMm) + preview fields ---
-  const nf = fineNxv * fineNyv;
-  const reliefTop = new Float32Array(nf);
-  const bright = new Float32Array(nf);
-  const cUsed = new Float32Array(nf);
-  const mUsed = new Float32Array(nf);
-  const yUsed = new Float32Array(nf);
-  // Relief thickness range: minT at the brightest pixel → (maxT − wb) at the darkest,
-  // so the total panel maxes at maxThicknessMm and bright areas stay bright.
-  const reliefRange = maxT - wb - minT;
-
-  for (let j = 0; j < fineNyv; j++) {
-    const v = fineNyv > 1 ? j / (fineNyv - 1) : 0;
-    for (let i = 0; i < fineNxv; i++) {
-      const dst = j * fineNxv + i;
-      const u = fineNxv > 1 ? i / (fineNxv - 1) : 0;
-      const src = j * fineNxv + (p.mirror ? fineNxv - 1 - i : i);
-      const l = fineLum[src]; // [0,1], already gamma'd by the mono front-end
-      reliefTop[dst] = wb + minT + reliefRange * (1 - l);
-      bright[dst] = l;
-      cUsed[dst] = sample(cFrac, u, v);
-      mUsed[dst] = sample(mFrac, u, v);
-      yUsed[dst] = sample(yFrac, u, v);
-    }
-  }
-
-  return {
-    cnxv,
-    cnyv,
-    cyanTop,
-    magentaTop,
-    colorTop,
-    nxv: fineNxv,
-    nyv: fineNyv,
-    reliefTop,
-    whiteBaseMm: wb,
-    bright,
-    cUsed,
-    mUsed,
-    yUsed,
-  };
+  return out;
 }
