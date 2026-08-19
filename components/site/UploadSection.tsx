@@ -7,6 +7,7 @@ import {
   type DragEvent,
   type KeyboardEvent,
 } from "react";
+import Image from "next/image";
 import Cropper, { type Area } from "react-easy-crop";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
 import { formatMoney } from "@/lib/format";
@@ -36,6 +37,27 @@ type Stage =
   | "ready"
   | "uploading"
   | "error";
+
+/** The two print tiers, each shown with a thumbnail of the same photo. */
+const PRINT_OPTIONS: {
+  value: PrintType;
+  label: string;
+  detail: string;
+  thumb: string;
+}[] = [
+  {
+    value: "standard",
+    label: "Standard",
+    detail: "Warm monochrome glow",
+    thumb: "/images/print/standard.jpg",
+  },
+  {
+    value: "color",
+    label: "Full colour",
+    detail: `+${formatMoney(COLOR_UPCHARGE_CENTS)} · every hue, backlit`,
+    thumb: "/images/print/colour.jpg",
+  },
+];
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -394,34 +416,45 @@ export function UploadSection() {
             <div>
               <p className="mb-2 text-sm font-medium text-ink">Print</p>
               <div
-                className="inline-flex rounded-full border border-line bg-white p-1 text-sm"
                 role="group"
                 aria-label="Print type"
+                className="grid grid-cols-2 gap-3"
               >
-                <button
-                  type="button"
-                  onClick={() => setPrintType("standard")}
-                  aria-pressed={printType === "standard"}
-                  className={`rounded-full px-4 py-1.5 font-medium transition-colors ${
-                    printType === "standard"
-                      ? "bg-amber-deep text-white"
-                      : "text-muted hover:text-ink"
-                  }`}
-                >
-                  Standard
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPrintType("color")}
-                  aria-pressed={printType === "color"}
-                  className={`rounded-full px-4 py-1.5 font-medium transition-colors ${
-                    printType === "color"
-                      ? "bg-amber-deep text-white"
-                      : "text-muted hover:text-ink"
-                  }`}
-                >
-                  Full colour · +{formatMoney(COLOR_UPCHARGE_CENTS)}
-                </button>
+                {PRINT_OPTIONS.map(({ value, label, detail, thumb }) => {
+                  const selected = printType === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setPrintType(value)}
+                      aria-pressed={selected}
+                      className={`flex flex-col items-start gap-2 rounded-2xl border p-2 pr-3 text-left sm:flex-row sm:items-center sm:gap-3 transition-[border-color,box-shadow,background-color] duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 ${
+                        selected
+                          ? "border-amber-deep bg-sand/60 shadow-glow-amber-sm"
+                          : "border-line bg-white hover:border-ink/30"
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="relative block h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-espresso"
+                      >
+                        <Image
+                          src={thumb}
+                          alt=""
+                          fill
+                          sizes="48px"
+                          className="object-cover"
+                        />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-ink">
+                          {label}
+                        </span>
+                        <span className="block text-xs text-muted">{detail}</span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
             <div>

@@ -16,10 +16,25 @@ const inter = Inter({
   display: "swap",
 });
 
+const TITLE = `${BRAND} · Custom Photo Lithophanes`;
+const DESCRIPTION =
+  "Turn a favourite photo into a glowing keepsake. Hand-crafted custom photo lithophanes, free shipping across Canada.";
+
 export const metadata: Metadata = {
-  title: `${BRAND} · Custom Photo Lithophanes`,
-  description:
-    "Turn a favourite photo into a glowing keepsake. Hand-crafted custom photo lithophanes, free shipping across Canada.",
+  // Absolute-URL base for the file-based opengraph-image / twitter-image.
+  metadataBase: new URL(process.env.APP_BASE_URL || "http://localhost:3000"),
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: {
+    title: TITLE,
+    description: DESCRIPTION,
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
+  },
 };
 
 export default function RootLayout({

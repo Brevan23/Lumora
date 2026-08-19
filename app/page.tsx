@@ -1,6 +1,7 @@
 import { Header } from "@/components/site/Header";
 import { Hero } from "@/components/site/Hero";
 import { HowItWorks } from "@/components/site/HowItWorks";
+import { Showcase } from "@/components/site/Showcase";
 import { Gallery } from "@/components/site/Gallery";
 import { UploadSection } from "@/components/site/UploadSection";
 import { Faq } from "@/components/site/Faq";
@@ -13,6 +14,7 @@ export default function Home() {
       <main>
         <Hero />
         <HowItWorks />
+        <Showcase />
         <Gallery />
         <UploadSection />
         <Faq />

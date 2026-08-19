@@ -165,8 +165,10 @@ app/
     webhook/               Stripe webhook → mark paid, send emails (idempotent)
     admin/login            Password → signed session cookie
     admin/fulfill          Mark an order fulfilled (auth required)
-components/site/           Landing UI (Hero, UploadSection, FAQ, …)
+components/site/           Landing UI (Hero, HowItWorks, Showcase, Gallery,
+                           UploadSection, FAQ, …)
 components/admin/          Admin UI (LoginForm, AdminTable, FulfillButton)
 lib/                       Supabase/Stripe/Resend clients, auth, orders, types
+public/images/             Site imagery (hero, gallery/, how/, showcase/)
 supabase/schema.sql        Table + bucket setup
 ```

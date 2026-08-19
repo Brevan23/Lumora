@@ -44,3 +44,9 @@ next-env.d.ts
 _qa/
 scratchpad-color-proof/
 test.zip
+
+# Raw product photos/videos used as generation references (250MB, not for the repo)
+photosandvideos/
+
+# Playwright MCP scratch
+.playwright-mcp/

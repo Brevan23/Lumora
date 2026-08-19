@@ -27,10 +27,38 @@ snappier hovers.
 | **`ScrollScaleImage`** | Scroll-driven scale — smallest at the viewport edges, peaks at centre; spring-smoothed. Optional edge `fade`. | Hero lithophane image | `scalePeak` / `scaleEdge` (default `1.04` / `0.94` — widen the gap for more zoom) |
 | **`Parallax`** | Drifts a child on Y at a different rate than scroll, for depth. | Hero image (wraps the ScrollScaleImage) | `speed` (default `0.12` on the hero; `0`–`0.4` is the sane range) |
 | **`Reveal` / `RevealGroup` / `RevealItem`** | Fade + rise on enter, once; the Group/Item pair staggers. | All section headings, How-it-works, Gallery, Upload & FAQ headings, Footer, success page | `y` (rise distance), `delay`; group cadence in `groupVariants` (`staggerChildren`) |
-| **`MotionCard`** | Spring lift on hover + slight press on tap (transform only). | How-it-works step cards, Gallery tiles | `lift` (hover rise in px; default `6`, gallery uses `4`) |
+| **`MotionCard`** | Spring lift on hover + slight press on tap (transform only). Decorative, so it stays out of the tab order (`tabIndex` defaults to `-1`, overriding the `tabindex="0"` framer injects for `whileTap`). | Gallery tiles | `lift` (hover rise in px; default `6`, gallery uses `4`); `tabIndex` |
 | **`MotionButton`** | Spring lift + tap press; wrap a `<button>`/`<a>` (it keeps its own colour/glow). | Hero CTAs, header CTA, "Order now" | hover values in `Interactive.tsx` (`y: -2, scale: 1.025`) |
 | **`PinnedScrollSection`** | Tall sticky section; render-prop receives `scrollYProgress`. The "image transforms as you scroll" showcase. | **Built, not placed yet** (see below) | `heightVh` (taller = the transform unfolds more slowly) |
 | `useScrollMotion()` | Gates scroll-linked effects: off for reduced-motion or screens `< 768px`. | ScrollScaleImage, Parallax | change the `768px` breakpoint |
+| `useCanHover()` | Reports whether the device has a real hovering pointer (`(hover: hover) and (pointer: fine)`). Lets a hover-driven effect swap to a scroll-driven one on touch. | LithophaneTile | — |
+
+### Section that owns its own motion — `components/site/Showcase.tsx`
+
+**`Showcase`** ("The reveal") cross-fades the *unlit* plate into the *lit* one as
+the section scrolls in, so the product appears to switch on. Opacity only — the
+two images are stacked and never move. Scroll-linked on desktop (`useScroll`
+with offset `["start 85%", "center 50%"]`, smoothed by `SPRING.scroll`), gated by
+`useScrollMotion()`; on mobile it falls back to a one-shot
+`whileInView` fade (`once: true`), and under prefers-reduced-motion it renders
+lit and static. The amber halo behind the stage rides the same value, so the
+whole block warms up with it.
+
+### Section that owns its own motion — `components/site/LithophaneTile.tsx`
+
+**`LithophaneTile`** (the Gallery plates) is the same switch-on idea as `Showcase`,
+but driven by the pointer instead of the scrollbar. Each tile rests **dim** — the
+lit photo held at `opacity: 0.55` over its white relief, so the picture still reads
+at tile size — and comes up to full strength on **hover / keyboard focus / tap**.
+One `motion.div` "switch" owns the `dim`/`lit` variant labels and framer propagates
+them to the children that declare `variants`; the two layers rest differently
+(`plateFade` `0.55 → 1`, `haloFade` `0 → 1`). Touch devices have no hover to give,
+so when `useCanHover()` is false the switch uses `whileInView` (`once: true`,
+`amount: 0.6`) with an `(i % 3) * 0.12s` delay, lighting the row up in sequence as it
+scrolls in; that stagger is skipped on pointer devices so a hover answers instantly.
+The amber bloom is a blurred `bg-amber/45` layer behind the card (`-z-10`) riding the
+same variant — **not** the static `shadow-glow` and never an animated box-shadow.
+Opacity only; under prefers-reduced-motion the crossfade is instant (`duration: 0`).
 
 ## Quality / performance guardrails (all enforced)
 

@@ -112,7 +112,8 @@ export function Hero() {
           <Parallax speed={0.12}>
             <ScrollScaleImage className="overflow-hidden rounded-[1.5rem] shadow-2xl ring-1 ring-inset ring-ivory/15">
               <GlowFrame
-                alt="A glowing photo lithophane lit from behind"
+                src="/images/hero-lithophane.jpg"
+                alt="A backlit photo lithophane in a black frame, glowing on a wooden sideboard"
                 priority
               />
             </ScrollScaleImage>
