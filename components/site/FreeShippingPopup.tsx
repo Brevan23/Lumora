@@ -8,6 +8,9 @@ const SESSION_SHOWN_KEY = "free_shipping_popup_shown";
 const SUBSCRIBED_KEY = "free_shipping_popup_subscribed";
 const FALLBACK_DELAY_MS = 20_000;
 
+export const CHECKOUT_ATTEMPT_EVENT = "freeshipping:checkout-attempt";
+export const CHECKOUT_PROCEED_EVENT = "freeshipping:checkout-proceed";
+
 type Stage = "hidden" | "open" | "success";
 
 function isExcludedPath(pathname: string | null) {
@@ -22,6 +25,7 @@ export function FreeShippingPopup() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [openedForCheckout, setOpenedForCheckout] = useState(false);
   const shownRef = useRef(false);
   const emailInputRef = useRef<HTMLInputElement>(null);
 
@@ -64,10 +68,34 @@ export function FreeShippingPopup() {
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- close() only reads/writes local state; re-running per stage change is sufficient
   }, [stage]);
+
+  useEffect(() => {
+    function onCheckoutAttempt() {
+      const suppressed =
+        excluded ||
+        localStorage.getItem(SUBSCRIBED_KEY) ||
+        sessionStorage.getItem(SESSION_SHOWN_KEY);
+      if (suppressed) {
+        window.dispatchEvent(new Event(CHECKOUT_PROCEED_EVENT));
+        return;
+      }
+      shownRef.current = true;
+      sessionStorage.setItem(SESSION_SHOWN_KEY, "1");
+      setOpenedForCheckout(true);
+      setStage("open");
+    }
+    window.addEventListener(CHECKOUT_ATTEMPT_EVENT, onCheckoutAttempt);
+    return () => window.removeEventListener(CHECKOUT_ATTEMPT_EVENT, onCheckoutAttempt);
+  }, [excluded]);
 
   function close() {
     setStage("hidden");
+    if (openedForCheckout) {
+      window.dispatchEvent(new Event(CHECKOUT_PROCEED_EVENT));
+      setOpenedForCheckout(false);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -86,6 +114,10 @@ export function FreeShippingPopup() {
       }
       localStorage.setItem(SUBSCRIBED_KEY, "1");
       setStage("success");
+      if (openedForCheckout) {
+        window.dispatchEvent(new Event(CHECKOUT_PROCEED_EVENT));
+        setOpenedForCheckout(false);
+      }
       setTimeout(close, 2000);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
@@ -158,6 +190,15 @@ export function FreeShippingPopup() {
                   <button type="submit" disabled={submitting} className="btn-primary w-full">
                     {submitting ? "Submitting…" : "Get free shipping"}
                   </button>
+                  {openedForCheckout && (
+                    <button
+                      type="button"
+                      onClick={close}
+                      className="text-sm text-muted underline-offset-2 hover:text-ink hover:underline"
+                    >
+                      No thanks, continue to checkout
+                    </button>
+                  )}
                 </form>
               </>
             )}

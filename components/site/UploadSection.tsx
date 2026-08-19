@@ -27,6 +27,24 @@ import { UploadIcon, SpinnerIcon, CheckIcon, LockIcon } from "./icons";
 import { Reveal } from "./motion/Reveal";
 import { MotionButton } from "./motion/Interactive";
 import { motion, useReducedMotion } from "framer-motion";
+import { CHECKOUT_ATTEMPT_EVENT, CHECKOUT_PROCEED_EVENT } from "./FreeShippingPopup";
+
+function waitForFreeShippingGate(): Promise<void> {
+  return new Promise((resolve) => {
+    let resolved = false;
+    function onProceed() {
+      if (resolved) return;
+      resolved = true;
+      window.removeEventListener(CHECKOUT_PROCEED_EVENT, onProceed);
+      resolve();
+    }
+    window.addEventListener(CHECKOUT_PROCEED_EVENT, onProceed);
+    window.dispatchEvent(new Event(CHECKOUT_ATTEMPT_EVENT));
+    // Safety fallback: if nothing ever answers (e.g. popup not mounted),
+    // don't block checkout forever.
+    setTimeout(onProceed, 5000);
+  });
+}
 
 type Stage =
   | "idle"
@@ -260,6 +278,9 @@ export function UploadSection() {
     if (inFlight.current || !croppedBlobRef.current) return;
     inFlight.current = true;
     setError(null);
+
+    await waitForFreeShippingGate();
+
     setStage("uploading");
     try {
       const res = await fetch("/api/upload-url", { method: "POST" });
