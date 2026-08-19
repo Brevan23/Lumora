@@ -46,6 +46,19 @@ create index if not exists orders_status_created_at_idx on public.orders (status
 alter table public.orders enable row level security;
 
 -- ---------------------------------------------------------------------------
+-- email_subscribers — captured via the free-shipping popup.
+-- ---------------------------------------------------------------------------
+create table if not exists public.email_subscribers (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  email text not null unique
+);
+
+-- Lock the table down; all access is via the service-role key in server route
+-- handlers, which bypasses RLS. No anon/authenticated policies => no client access.
+alter table public.email_subscribers enable row level security;
+
+-- ---------------------------------------------------------------------------
 -- storage bucket (private) with enforced limits
 -- ---------------------------------------------------------------------------
 -- Because the client PUTs directly to storage via the signed URL, the server
