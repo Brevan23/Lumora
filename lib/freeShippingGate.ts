@@ -20,6 +20,6 @@ export function waitForFreeShippingGate(): Promise<void> {
     }
     window.addEventListener(CHECKOUT_PROCEED_EVENT, onProceed);
     window.dispatchEvent(new Event(CHECKOUT_ATTEMPT_EVENT));
-    setTimeout(onProceed, 60_000);
+    setTimeout(() => window.dispatchEvent(new Event(CHECKOUT_PROCEED_EVENT)), 60_000);
   });
 }
