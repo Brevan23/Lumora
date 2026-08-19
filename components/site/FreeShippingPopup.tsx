@@ -1,0 +1,133 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+
+const SESSION_SHOWN_KEY = "free_shipping_popup_shown";
+const SUBSCRIBED_KEY = "free_shipping_popup_subscribed";
+const FALLBACK_DELAY_MS = 20_000;
+
+type Stage = "hidden" | "open" | "success";
+
+export function FreeShippingPopup() {
+  const [stage, setStage] = useState<Stage>("hidden");
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const shownRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (localStorage.getItem(SUBSCRIBED_KEY)) return; // permanently suppressed
+    if (sessionStorage.getItem(SESSION_SHOWN_KEY)) return; // already shown this session
+
+    const show = () => {
+      if (shownRef.current) return;
+      shownRef.current = true;
+      sessionStorage.setItem(SESSION_SHOWN_KEY, "1");
+      setStage("open");
+    };
+
+    const onMouseLeave = (e: MouseEvent) => {
+      if (e.clientY <= 0) show();
+    };
+    document.addEventListener("mouseleave", onMouseLeave);
+    const timer = setTimeout(show, FALLBACK_DELAY_MS);
+
+    return () => {
+      document.removeEventListener("mouseleave", onMouseLeave);
+      clearTimeout(timer);
+    };
+  }, []);
+
+  function close() {
+    setStage("hidden");
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error ?? "Something went wrong. Please try again.");
+      }
+      localStorage.setItem(SUBSCRIBED_KEY, "1");
+      setStage("success");
+      setTimeout(close, 2000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <AnimatePresence>
+      {stage !== "hidden" && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-espresso/60 px-4"
+          onClick={close}
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.98 }}
+            transition={{ duration: 0.2 }}
+            className="card relative w-full max-w-sm p-8 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Close"
+              className="absolute right-4 top-4 text-muted transition-colors hover:text-ink"
+            >
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                <path d="M1 1l16 16M17 1L1 17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+            </button>
+
+            {stage === "success" ? (
+              <p className="font-display text-xl font-semibold text-ink">
+                You&rsquo;re set — free shipping applied!
+              </p>
+            ) : (
+              <>
+                <h2 className="font-display text-2xl font-semibold tracking-tight text-ink">
+                  Get free shipping
+                </h2>
+                <p className="mt-2 text-sm text-muted">
+                  Enter your email and skip the $10 shipping fee on your order.
+                </p>
+                <form onSubmit={handleSubmit} className="mt-6 space-y-3">
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="w-full rounded-full border border-line px-5 py-3 text-center text-ink outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                  />
+                  {error && <p className="text-sm text-red-700">{error}</p>}
+                  <button type="submit" disabled={submitting} className="btn-primary w-full">
+                    {submitting ? "Submitting…" : "Get free shipping"}
+                  </button>
+                </form>
+              </>
+            )}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
