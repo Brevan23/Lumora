@@ -33,7 +33,7 @@ export default function SuccessPage({
           </p>
           <p className="mt-2 text-muted">
             We hand-craft and ship within an estimated {PRODUCTION_DAYS} business
-            days, with free shipping across Canada.
+            days across Canada.
           </p>
           <Link href="/" className="btn-secondary mt-8">
             Back to home

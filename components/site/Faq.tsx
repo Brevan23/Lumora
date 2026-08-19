@@ -13,7 +13,7 @@ const FAQS = [
   },
   {
     q: "How does delivery work?",
-    a: `We hand-make and ship your lithophane within an estimated ${PRODUCTION_DAYS} business days, with free shipping across Canada.`,
+    a: `We hand-make and ship your lithophane within an estimated ${PRODUCTION_DAYS} business days across Canada.`,
   },
   {
     q: "What size is the frame?",

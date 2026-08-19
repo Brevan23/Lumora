@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { getStripe } from "@/lib/stripe";
 import { createPendingOrder, setOrderSessionId } from "@/lib/orders";
 import { requireEnv } from "@/lib/env";
@@ -11,7 +12,10 @@ import {
   DEFAULT_ORIENTATION,
   DEFAULT_PRINT_TYPE,
   DEFAULT_FRAME_COLOR,
+  SHIPPING_CENTS,
+  FREE_SHIPPING_COOKIE,
 } from "@/lib/constants";
+import { verifyShippingTokenValue } from "@/lib/shippingToken";
 import type { Orientation, PrintType, FrameColor } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -56,6 +60,9 @@ export async function POST(req: Request) {
   const unitAmount =
     printType === "color" ? PRICE_CENTS + COLOR_UPCHARGE_CENTS : PRICE_CENTS;
 
+  const shippingCookie = cookies().get(FREE_SHIPPING_COOKIE)?.value;
+  const freeShipping = verifyShippingTokenValue(shippingCookie);
+
   try {
     const baseUrl = requireEnv("APP_BASE_URL");
     const orderId = await createPendingOrder(
@@ -84,6 +91,20 @@ export async function POST(req: Request) {
         },
       ],
       shipping_address_collection: { allowed_countries: ["CA"] },
+      allow_promotion_codes: true,
+      ...(freeShipping
+        ? {}
+        : {
+            shipping_options: [
+              {
+                shipping_rate_data: {
+                  type: "fixed_amount",
+                  fixed_amount: { amount: SHIPPING_CENTS, currency: CURRENCY },
+                  display_name: "Shipping",
+                },
+              },
+            ],
+          }),
       metadata: { order_id: orderId },
       success_url: `${baseUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${baseUrl}/`,

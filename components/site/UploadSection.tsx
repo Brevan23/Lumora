@@ -27,6 +27,7 @@ import { UploadIcon, SpinnerIcon, CheckIcon, LockIcon } from "./icons";
 import { Reveal } from "./motion/Reveal";
 import { MotionButton } from "./motion/Interactive";
 import { motion, useReducedMotion } from "framer-motion";
+import { waitForFreeShippingGate } from "@/lib/freeShippingGate";
 
 type Stage =
   | "idle"
@@ -261,6 +262,9 @@ export function UploadSection() {
     inFlight.current = true;
     setError(null);
     setStage("uploading");
+
+    await waitForFreeShippingGate();
+
     try {
       const res = await fetch("/api/upload-url", { method: "POST" });
       if (!res.ok) throw new Error("upload-url failed");
@@ -482,8 +486,8 @@ export function UploadSection() {
           </MotionButton>
 
           <p className="mt-3 flex items-center justify-center gap-2 text-xs text-muted">
-            <LockIcon width={14} height={14} /> Secure checkout with Stripe · Free
-            shipping in Canada
+            <LockIcon width={14} height={14} /> Secure checkout with Stripe · Ships
+            across Canada
           </p>
         </Reveal>
       </div>

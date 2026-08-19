@@ -25,6 +25,16 @@ export const CROP_ASPECT: Record<Orientation, number> = {
 
 /** Full-colour (CMYK) print upcharge over the base price, in cents. */
 export const COLOR_UPCHARGE_CENTS = 1000;
+
+/** Flat shipping fee in cents (CAD), charged by default. Waived via the
+ * free-shipping popup (see FREE_SHIPPING_COOKIE). */
+export const SHIPPING_CENTS = 1000;
+
+/** Cookie set by /api/subscribe once an email is captured; its presence and
+ * validity (see lib/shippingToken.ts) waives SHIPPING_CENTS at checkout. */
+export const FREE_SHIPPING_COOKIE = "lumora_free_shipping";
+export const FREE_SHIPPING_TOKEN_MAX_AGE_SECONDS = 60 * 60 * 24; // 24 hours
+
 /** Order option defaults. */
 export const DEFAULT_PRINT_TYPE: PrintType = "standard";
 export const DEFAULT_FRAME_COLOR: FrameColor = "black";

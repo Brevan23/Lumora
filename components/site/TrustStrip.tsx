@@ -1,7 +1,7 @@
 import { TruckIcon, ShieldIcon, LeafIcon } from "./icons";
 
 const ITEMS = [
-  { label: "Free shipping", Icon: TruckIcon },
+  { label: "Ships across Canada", Icon: TruckIcon },
   { label: "30-day returns", Icon: ShieldIcon },
   { label: "Made in Canada", Icon: LeafIcon },
 ] as const;

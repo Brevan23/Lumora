@@ -71,9 +71,6 @@ export function Hero() {
             <span className="text-lg text-ivory/50 line-through">
               {formatMoney(ANCHOR_PRICE_CENTS)}
             </span>
-            <span className="rounded-full bg-ivory/10 px-3 py-1 text-xs font-semibold text-ivory ring-1 ring-inset ring-ivory/15">
-              Free shipping
-            </span>
           </motion.div>
 
           <motion.div variants={item} className="mt-8 flex flex-wrap gap-3">

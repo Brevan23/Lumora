@@ -69,7 +69,7 @@ export async function sendCustomerEmail(order: Order): Promise<void> {
       ${amount ? `<tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Total paid</td><td><strong>${amount}</strong></td></tr>` : ""}
     </table>
     <p style="margin:0 0 8px;font-weight:600;">What happens next</p>
-    <p style="margin:0 0 16px;line-height:1.6;color:${MUTED};">We hand-craft your lithophane and ship it within an estimated ${PRODUCTION_DAYS} business days. Shipping is free across Canada, and you'll receive your glowing keepsake ready to display.</p>
+    <p style="margin:0 0 16px;line-height:1.6;color:${MUTED};">We hand-craft your lithophane and ship it within an estimated ${PRODUCTION_DAYS} business days across Canada, ready to display.</p>
     <p style="margin:0;line-height:1.6;">With warmth,<br/>The ${BRAND} team</p>`;
   const { error } = await getResend().emails.send(
     {
