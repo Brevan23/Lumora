@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { getStripe } from "@/lib/stripe";
 import { createPendingOrder, setOrderSessionId } from "@/lib/orders";
 import { requireEnv } from "@/lib/env";
@@ -59,12 +60,7 @@ export async function POST(req: Request) {
   const unitAmount =
     printType === "color" ? PRICE_CENTS + COLOR_UPCHARGE_CENTS : PRICE_CENTS;
 
-  const cookieHeader = req.headers.get("cookie") ?? "";
-  const shippingCookie = cookieHeader
-    .split(";")
-    .map((c) => c.trim())
-    .find((c) => c.startsWith(`${FREE_SHIPPING_COOKIE}=`))
-    ?.slice(FREE_SHIPPING_COOKIE.length + 1);
+  const shippingCookie = cookies().get(FREE_SHIPPING_COOKIE)?.value;
   const freeShipping = verifyShippingTokenValue(shippingCookie);
 
   try {
