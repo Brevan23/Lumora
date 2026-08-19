@@ -1,6 +1,13 @@
 import { StarIcon } from "./icons";
 import { Reveal, RevealGroup, RevealItem } from "./motion/Reveal";
 
+const AVATAR_TONES = [
+  "bg-amber text-ivory",
+  "bg-ink text-ivory",
+  "bg-amber-deep text-ivory",
+  "bg-espresso text-ivory",
+] as const;
+
 const TESTIMONIALS = [
   {
     name: "Margaret H.",
@@ -27,12 +34,6 @@ const TESTIMONIALS = [
       "Super easy process, just uploaded a photo and that was it. No fussing over sizes or options, which honestly I appreciated. Ended up ordering five more as Christmas gifts for the family.",
   },
   {
-    name: "Ryan Mitchell",
-    rating: 4,
-    quote:
-      "Turnaround time was quicker than I expected given how detailed the final product looked. It's a permanent fixture on my desk now.",
-  },
-  {
     name: "Patricia Long",
     rating: 4,
     quote:
@@ -44,13 +45,16 @@ const TESTIMONIALS = [
     quote:
       "made a lithophane of my baby's sonogram picture for my husband and he literally teared up opening it. so glad I found this shop",
   },
-  {
-    name: "Gregory Bauer",
-    rating: 4,
-    quote:
-      "Wasn't sure what to expect since there's only the one frame style, but it actually works in my favor, I didn't have to sit there deciding between ten options. Just picked my photo and it showed up looking great.",
-  },
-] as const;
+].map((t, i) => ({
+  ...t,
+  initials: t.name
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase(),
+  tone: AVATAR_TONES[i % AVATAR_TONES.length],
+}));
 
 function StarRating({ rating }: { rating: number }) {
   return (
@@ -87,8 +91,16 @@ export function Testimonials() {
                 <blockquote className="flex-1 text-pretty leading-relaxed text-muted">
                   &ldquo;{t.quote}&rdquo;
                 </blockquote>
-                <figcaption className="font-display text-sm font-medium text-ink">
-                  {t.name}
+                <figcaption className="flex items-center gap-3">
+                  <span
+                    aria-hidden="true"
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-xs font-semibold ${t.tone}`}
+                  >
+                    {t.initials}
+                  </span>
+                  <span className="font-display text-sm font-medium text-ink">
+                    {t.name}
+                  </span>
                 </figcaption>
               </figure>
             </RevealItem>
