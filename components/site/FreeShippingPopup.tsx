@@ -15,6 +15,7 @@ export function FreeShippingPopup() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const shownRef = useRef(false);
+  const emailInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -39,6 +40,22 @@ export function FreeShippingPopup() {
       clearTimeout(timer);
     };
   }, []);
+
+  useEffect(() => {
+    if (stage === "open") {
+      emailInputRef.current?.focus();
+    }
+  }, [stage]);
+
+  useEffect(() => {
+    if (stage === "hidden") return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [stage]);
 
   function close() {
     setStage("hidden");
@@ -85,6 +102,9 @@ export function FreeShippingPopup() {
             transition={{ duration: 0.2 }}
             className="card relative w-full max-w-sm p-8 text-center"
             onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="free-shipping-popup-title"
           >
             <button
               type="button"
@@ -98,19 +118,24 @@ export function FreeShippingPopup() {
             </button>
 
             {stage === "success" ? (
-              <p className="font-display text-xl font-semibold text-ink">
+              <p id="free-shipping-popup-title" className="font-display text-xl font-semibold text-ink">
                 You&rsquo;re set — free shipping applied!
               </p>
             ) : (
               <>
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-ink">
+                <h2 id="free-shipping-popup-title" className="font-display text-2xl font-semibold tracking-tight text-ink">
                   Get free shipping
                 </h2>
                 <p className="mt-2 text-sm text-muted">
                   Enter your email and skip the $10 shipping fee on your order.
                 </p>
                 <form onSubmit={handleSubmit} className="mt-6 space-y-3">
+                  <label htmlFor="free-shipping-email" className="sr-only">
+                    Email address
+                  </label>
                   <input
+                    ref={emailInputRef}
+                    id="free-shipping-email"
                     type="email"
                     required
                     value={email}
