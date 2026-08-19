@@ -718,3 +718,204 @@ ADMIN_SESSION_SECRET=
 git add .env.example
 git commit -m "docs: note ADMIN_SESSION_SECRET now also signs the free-shipping cookie"
 ```
+
+---
+
+### Task 10: Trigger the popup on checkout, gating the actual purchase
+
+**Added after user feedback during implementation:** the popup should also
+offer free shipping right when someone clicks the checkout button, not just
+on exit-intent/timer. Confirmed with the user: this should **interrupt**
+checkout (must dismiss or submit before the real `/api/checkout` request
+fires), and it must respect the **same suppression rules** as the other
+triggers (skip straight to checkout if already subscribed, or already shown
+once this session via any trigger).
+
+**Files:**
+- Modify: `components/site/FreeShippingPopup.tsx`
+- Modify: `components/site/UploadSection.tsx`
+
+The current `FreeShippingPopup.tsx` (after Tasks 6/7's fixes) has this shape
+— `close()` at line 69-71, `handleSubmit`'s success branch at lines 87-89,
+and the trigger-attaching `useEffect` at lines 28-51 (deps `[excluded]`).
+`UploadSection.tsx`'s `orderNow()` (lines 259-295) is the single function
+that uploads the photo, calls `/api/checkout`, and redirects to Stripe —
+this is the one gate point for "about to check out."
+
+Communication between the two components uses `window` custom events (this
+codebase has no context/provider pattern to reuse, and the popup is mounted
+at the root layout while `UploadSection` is a page-level component, so a
+lightweight global event pair is the least invasive option here).
+
+- [ ] **Step 1: Export event name constants and add checkout-trigger support in `FreeShippingPopup.tsx`**
+
+Add these two exported constants right after the existing top-level consts
+(after `const FALLBACK_DELAY_MS = 20_000;`):
+
+```ts
+export const CHECKOUT_ATTEMPT_EVENT = "freeshipping:checkout-attempt";
+export const CHECKOUT_PROCEED_EVENT = "freeshipping:checkout-proceed";
+```
+
+Add a new piece of state alongside the existing `useState` calls (after
+`const [submitting, setSubmitting] = useState(false);`):
+
+```ts
+  const [openedForCheckout, setOpenedForCheckout] = useState(false);
+```
+
+Add a new `useEffect` for the checkout-attempt listener, placed after the
+existing Escape-key `useEffect` (i.e. after its closing `}, [stage]);`):
+
+```ts
+  useEffect(() => {
+    function onCheckoutAttempt() {
+      const suppressed =
+        excluded ||
+        localStorage.getItem(SUBSCRIBED_KEY) ||
+        sessionStorage.getItem(SESSION_SHOWN_KEY);
+      if (suppressed) {
+        window.dispatchEvent(new Event(CHECKOUT_PROCEED_EVENT));
+        return;
+      }
+      shownRef.current = true;
+      sessionStorage.setItem(SESSION_SHOWN_KEY, "1");
+      setOpenedForCheckout(true);
+      setStage("open");
+    }
+    window.addEventListener(CHECKOUT_ATTEMPT_EVENT, onCheckoutAttempt);
+    return () => window.removeEventListener(CHECKOUT_ATTEMPT_EVENT, onCheckoutAttempt);
+  }, [excluded]);
+```
+
+Replace `close()` with a version that signals checkout can proceed if this
+popup instance was opened for a checkout attempt:
+
+```ts
+  function close() {
+    setStage("hidden");
+    if (openedForCheckout) {
+      window.dispatchEvent(new Event(CHECKOUT_PROCEED_EVENT));
+      setOpenedForCheckout(false);
+    }
+  }
+```
+
+In `handleSubmit`'s success branch, dispatch the proceed event immediately
+on a successful subscribe (don't make checkout wait for the 2s auto-close
+animation), then clear the flag so `close()` doesn't double-dispatch when
+its timeout fires:
+
+```ts
+      localStorage.setItem(SUBSCRIBED_KEY, "1");
+      setStage("success");
+      if (openedForCheckout) {
+        window.dispatchEvent(new Event(CHECKOUT_PROCEED_EVENT));
+        setOpenedForCheckout(false);
+      }
+      setTimeout(close, 2000);
+```
+
+Finally, add a secondary "no thanks" action so a checkout-triggered popup
+can be dismissed without submitting, distinct from the corner close button.
+Add it inside the `<form>`, right after the closing `</button>` of the
+submit button (still inside the `<form>` element, before `</form>`):
+
+```tsx
+                  {openedForCheckout && (
+                    <button
+                      type="button"
+                      onClick={close}
+                      className="text-sm text-muted underline-offset-2 hover:text-ink hover:underline"
+                    >
+                      No thanks, continue to checkout
+                    </button>
+                  )}
+```
+
+- [ ] **Step 2: Gate `orderNow()` on the popup in `UploadSection.tsx`**
+
+Add this import:
+
+```ts
+import { CHECKOUT_ATTEMPT_EVENT, CHECKOUT_PROCEED_EVENT } from "./FreeShippingPopup";
+```
+
+Add this helper function above `orderNow()` (module-level scope inside the
+component file, e.g. just before the component function, or as a plain
+top-level function — place it above the component so it isn't recreated on
+every render):
+
+```ts
+function waitForFreeShippingGate(): Promise<void> {
+  return new Promise((resolve) => {
+    let resolved = false;
+    function onProceed() {
+      if (resolved) return;
+      resolved = true;
+      window.removeEventListener(CHECKOUT_PROCEED_EVENT, onProceed);
+      resolve();
+    }
+    window.addEventListener(CHECKOUT_PROCEED_EVENT, onProceed);
+    window.dispatchEvent(new Event(CHECKOUT_ATTEMPT_EVENT));
+    // Safety fallback: if nothing ever answers (e.g. popup not mounted),
+    // don't block checkout forever.
+    setTimeout(onProceed, 5000);
+  });
+}
+```
+
+In `orderNow()`, insert a call to this gate between the existing early-return
+guard and the rest of the function, so nothing (no upload, no stage change)
+happens until the gate resolves:
+
+```ts
+  async function orderNow() {
+    if (inFlight.current || !croppedBlobRef.current) return;
+    inFlight.current = true;
+    setError(null);
+
+    await waitForFreeShippingGate();
+
+    setStage("uploading");
+    try {
+```
+
+(This replaces the existing `inFlight.current = true; setError(null);
+setStage("uploading");` sequence — `setStage("uploading")` now happens AFTER
+the gate resolves, not before, so the UI doesn't show an "uploading" spinner
+while the popup itself is still up.)
+
+- [ ] **Step 3: Manually verify in the browser**
+
+With `npm run dev` running:
+
+1. Fresh incognito window (nothing suppressed): upload a photo, click the
+   checkout button. Confirm the popup appears immediately (before any
+   upload network activity starts) with the new "No thanks, continue to
+   checkout" link visible below the submit button.
+2. Click "No thanks, continue to checkout". Confirm the popup closes and
+   checkout proceeds normally (upload starts, then redirects to Stripe).
+3. In a fresh incognito window, trigger the popup via exit-intent (or the
+   20s timer) first and dismiss it via the X button. Then click the
+   checkout button. Confirm the popup does NOT reappear (already shown this
+   session) and checkout proceeds immediately.
+4. In a fresh incognito window, click checkout, and this time submit a
+   valid email in the popup. Confirm checkout proceeds shortly after
+   submission (don't need to wait the full 2s), and — combined with Task 5's
+   cookie logic — confirm the resulting Stripe session has no shipping
+   charge.
+5. Confirm the Escape key and backdrop click on a checkout-triggered popup
+   also correctly let checkout proceed (both go through `close()`).
+
+- [ ] **Step 4: Confirm build and lint are clean**
+
+Run: `npm run build`
+Expected: compiles with no TypeScript/ESLint errors.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add components/site/FreeShippingPopup.tsx components/site/UploadSection.tsx
+git commit -m "feat: trigger free-shipping popup on checkout, gating the purchase"
+```
