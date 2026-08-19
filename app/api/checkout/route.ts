@@ -91,6 +91,7 @@ export async function POST(req: Request) {
         },
       ],
       shipping_address_collection: { allowed_countries: ["CA"] },
+      allow_promotion_codes: true,
       ...(freeShipping
         ? {}
         : {
