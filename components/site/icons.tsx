@@ -93,6 +93,12 @@ export const LockIcon = (p: IconProps) => (
   </Svg>
 );
 
+export const StarIcon = (p: IconProps) => (
+  <Svg {...p} fill="currentColor" stroke="none">
+    <path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.2L12 17l-5.4 3 1-6.2-4.4-4.3 6.1-.9z" />
+  </Svg>
+);
+
 export const SpinnerIcon = (p: IconProps) => (
   <Svg {...p} className={`animate-spin ${p.className ?? ""}`}>
     <path d="M12 3a9 9 0 1 0 9 9" />
