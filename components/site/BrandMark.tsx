@@ -3,7 +3,8 @@ import { useId } from "react";
 
 /**
  * Illuminate Memories brand mark — a glowing amber bracketed-serif "I" beacon on
- * an espresso badge. Same artwork as the favicon (app/icon.svg). The badge is
+ * an espresso badge. Same artwork as the favicon (app/icon.png, sourced from
+ * public/lithophane-logo.png). The badge is
  * #16120E, so over the espresso hero it melts away and only the glowing "I"
  * shows; on light surfaces the full dark badge reads. Gradient ids are made
  * unique per instance so the mark can appear several times on one page (header,

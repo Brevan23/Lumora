@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import "./globals.css";
 import { MetaPixel } from "@/components/MetaPixel";
+import { FreeShippingPopup } from "@/components/site/FreeShippingPopup";
 import { BRAND } from "@/lib/constants";
 
 const fraunces = Fraunces({
@@ -18,7 +19,7 @@ const inter = Inter({
 
 const TITLE = `${BRAND} · Custom Photo Lithophanes`;
 const DESCRIPTION =
-  "Turn a favourite photo into a glowing keepsake. Hand-crafted custom photo lithophanes, free shipping across Canada.";
+  "Turn a favourite photo into a glowing keepsake. Hand-crafted custom photo lithophanes.";
 
 export const metadata: Metadata = {
   // Absolute-URL base for the file-based opengraph-image / twitter-image.
@@ -44,6 +45,7 @@ export default function RootLayout({
     <html lang="en" className={`${fraunces.variable} ${inter.variable}`}>
       <body className="bg-ivory font-sans text-ink antialiased">
         {children}
+        <FreeShippingPopup />
         <MetaPixel />
       </body>
     </html>
