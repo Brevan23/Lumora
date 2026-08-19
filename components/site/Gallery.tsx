@@ -2,15 +2,11 @@ import { GlowFrame } from "./GlowFrame";
 import { Reveal } from "./motion/Reveal";
 import { MotionCard } from "./motion/Interactive";
 
-// Placeholder slots. Drop real photos into /public/gallery and set `src` (e.g.
-// src="/gallery/wedding.jpg") to replace each glow placeholder.
 const EXAMPLES = [
-  { caption: "A wedding day", src: undefined as string | undefined },
-  { caption: "First steps", src: undefined as string | undefined },
-  { caption: "Best friends", src: undefined as string | undefined },
-  { caption: "Grandparents", src: undefined as string | undefined },
-  { caption: "The proposal", src: undefined as string | undefined },
-  { caption: "A new arrival", src: undefined as string | undefined },
+  { caption: "Anime fan art", src: "/gallery-anime.jpg" },
+  { caption: "A night to remember", src: "/gallery-events.jpg" },
+  { caption: "Game day", src: "/gallery-sport.jpg" },
+  { caption: "A championship moment", src: "/gallery-img_9292.jpg" },
 ];
 
 export function Gallery() {
@@ -26,10 +22,10 @@ export function Gallery() {
             A few of the kinds of photos that come alive as a lithophane.
           </p>
         </Reveal>
-        <ul className="mt-12 grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-6">
+        <ul className="mt-12 grid grid-cols-2 gap-5 md:grid-cols-4">
           {EXAMPLES.map((ex, i) => (
             <li key={ex.caption}>
-              <Reveal delay={(i % 3) * 0.08}>
+              <Reveal delay={(i % 4) * 0.08}>
                 <MotionCard lift={4}>
                   <GlowFrame
                     src={ex.src}
