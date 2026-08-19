@@ -486,8 +486,8 @@ export function UploadSection() {
           </MotionButton>
 
           <p className="mt-3 flex items-center justify-center gap-2 text-xs text-muted">
-            <LockIcon width={14} height={14} /> Secure checkout with Stripe · Free
-            shipping in Canada
+            <LockIcon width={14} height={14} /> Secure checkout with Stripe · Ships
+            across Canada
           </p>
         </Reveal>
       </div>
