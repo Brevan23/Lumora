@@ -1,15 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
+import { CHECKOUT_ATTEMPT_EVENT, CHECKOUT_PROCEED_EVENT } from "@/lib/freeShippingGate";
 
 const SESSION_SHOWN_KEY = "free_shipping_popup_shown";
 const SUBSCRIBED_KEY = "free_shipping_popup_subscribed";
 const FALLBACK_DELAY_MS = 20_000;
-
-export const CHECKOUT_ATTEMPT_EVENT = "freeshipping:checkout-attempt";
-export const CHECKOUT_PROCEED_EVENT = "freeshipping:checkout-proceed";
 
 type Stage = "hidden" | "open" | "success";
 
@@ -28,6 +26,7 @@ export function FreeShippingPopup() {
   const [openedForCheckout, setOpenedForCheckout] = useState(false);
   const shownRef = useRef(false);
   const emailInputRef = useRef<HTMLInputElement>(null);
+  const openedForCheckoutRef = useRef(false);
 
   useEffect(() => {
     if (excluded) return; // never attach triggers on excluded routes
@@ -60,6 +59,15 @@ export function FreeShippingPopup() {
     }
   }, [stage]);
 
+  const close = useCallback(() => {
+    setStage("hidden");
+    if (openedForCheckoutRef.current) {
+      openedForCheckoutRef.current = false;
+      window.dispatchEvent(new Event(CHECKOUT_PROCEED_EVENT));
+      setOpenedForCheckout(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (stage === "hidden") return;
 
@@ -68,8 +76,7 @@ export function FreeShippingPopup() {
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- close() only reads/writes local state; re-running per stage change is sufficient
-  }, [stage]);
+  }, [stage, close]);
 
   useEffect(() => {
     function onCheckoutAttempt() {
@@ -83,6 +90,7 @@ export function FreeShippingPopup() {
       }
       shownRef.current = true;
       sessionStorage.setItem(SESSION_SHOWN_KEY, "1");
+      openedForCheckoutRef.current = true;
       setOpenedForCheckout(true);
       setStage("open");
     }
@@ -90,13 +98,17 @@ export function FreeShippingPopup() {
     return () => window.removeEventListener(CHECKOUT_ATTEMPT_EVENT, onCheckoutAttempt);
   }, [excluded]);
 
-  function close() {
-    setStage("hidden");
-    if (openedForCheckout) {
-      window.dispatchEvent(new Event(CHECKOUT_PROCEED_EVENT));
-      setOpenedForCheckout(false);
+  useEffect(() => {
+    function onProceedElsewhere() {
+      if (openedForCheckoutRef.current) {
+        openedForCheckoutRef.current = false;
+        setOpenedForCheckout(false);
+        setStage("hidden");
+      }
     }
-  }
+    window.addEventListener(CHECKOUT_PROCEED_EVENT, onProceedElsewhere);
+    return () => window.removeEventListener(CHECKOUT_PROCEED_EVENT, onProceedElsewhere);
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -114,7 +126,8 @@ export function FreeShippingPopup() {
       }
       localStorage.setItem(SUBSCRIBED_KEY, "1");
       setStage("success");
-      if (openedForCheckout) {
+      if (openedForCheckoutRef.current) {
+        openedForCheckoutRef.current = false;
         window.dispatchEvent(new Event(CHECKOUT_PROCEED_EVENT));
         setOpenedForCheckout(false);
       }
