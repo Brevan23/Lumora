@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 
 const SESSION_SHOWN_KEY = "free_shipping_popup_shown";
@@ -9,7 +10,14 @@ const FALLBACK_DELAY_MS = 20_000;
 
 type Stage = "hidden" | "open" | "success";
 
+function isExcludedPath(pathname: string | null) {
+  if (!pathname) return false;
+  return pathname === "/success" || pathname.startsWith("/admin");
+}
+
 export function FreeShippingPopup() {
+  const pathname = usePathname();
+  const excluded = isExcludedPath(pathname);
   const [stage, setStage] = useState<Stage>("hidden");
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -18,6 +26,7 @@ export function FreeShippingPopup() {
   const emailInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (excluded) return; // never attach triggers on excluded routes
     if (typeof window === "undefined") return;
     if (localStorage.getItem(SUBSCRIBED_KEY)) return; // permanently suppressed
     if (sessionStorage.getItem(SESSION_SHOWN_KEY)) return; // already shown this session
@@ -39,7 +48,7 @@ export function FreeShippingPopup() {
       document.removeEventListener("mouseleave", onMouseLeave);
       clearTimeout(timer);
     };
-  }, []);
+  }, [excluded]);
 
   useEffect(() => {
     if (stage === "open") {
@@ -84,6 +93,8 @@ export function FreeShippingPopup() {
       setSubmitting(false);
     }
   }
+
+  if (excluded) return null;
 
   return (
     <AnimatePresence>
