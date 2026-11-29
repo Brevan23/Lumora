@@ -1,15 +1,27 @@
 "use client";
 import Script from "next/script";
-import { PRICE_CENTS } from "@/lib/constants";
-
-const PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID;
+import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
+import { META_PIXEL_ID, trackPageView } from "@/lib/metaPixel";
 
 /**
- * Meta Pixel base loader. Fires PageView on load. Renders nothing if
- * NEXT_PUBLIC_META_PIXEL_ID is unset (no errors).
+ * Standard Meta Pixel base code, site-wide.
+ * The snippet fires the first PageView. Later App Router navigations do not
+ * re-run this script, so a pathname listener fires PageView on those changes
+ * and skips the first run (the snippet already counted it).
  */
 export function MetaPixel() {
-  if (!PIXEL_ID) return null;
+  const pathname = usePathname();
+  const skipInitialPageView = useRef(true);
+
+  useEffect(() => {
+    if (skipInitialPageView.current) {
+      skipInitialPageView.current = false;
+      return;
+    }
+    return trackPageView();
+  }, [pathname]);
+
   return (
     <>
       <Script id="meta-pixel" strategy="afterInteractive">
@@ -21,7 +33,7 @@ n.queue=[];t=b.createElement(e);t.async=!0;
 t.src=v;s=b.getElementsByTagName(e)[0];
 s.parentNode.insertBefore(t,s)}(window,document,'script',
 'https://connect.facebook.net/en_US/fbevents.js');
-fbq('init','${PIXEL_ID}');
+fbq('init','${META_PIXEL_ID}');
 fbq('track','PageView');`}
       </Script>
       <noscript>
@@ -31,25 +43,9 @@ fbq('track','PageView');`}
           width="1"
           style={{ display: "none" }}
           alt=""
-          src={`https://www.facebook.com/tr?id=${PIXEL_ID}&ev=PageView&noscript=1`}
+          src={`https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1`}
         />
       </noscript>
     </>
-  );
-}
-
-/**
- * Fire a deduplicated Purchase event. `eventId` (the Stripe session id) is used
- * as the Pixel eventID so reloading /success never double-counts.
- */
-export function trackPurchase(eventId: string) {
-  if (typeof window === "undefined") return;
-  const fbq = (window as unknown as { fbq?: (...args: unknown[]) => void }).fbq;
-  if (!fbq) return;
-  fbq(
-    "track",
-    "Purchase",
-    { currency: "CAD", value: PRICE_CENTS / 100 },
-    { eventID: eventId },
   );
 }

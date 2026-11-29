@@ -4,17 +4,19 @@ import { Footer } from "@/components/site/Footer";
 import { CheckIcon } from "@/components/site/icons";
 import { Reveal } from "@/components/site/motion/Reveal";
 import { SuccessTracker } from "./SuccessTracker";
+import { lookupCheckoutPurchase } from "@/lib/checkoutPurchase";
 import { PRODUCTION_DAYS } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 
-export default function SuccessPage({
+export default async function SuccessPage({
   searchParams,
 }: {
   searchParams: { session_id?: string };
 }) {
   const sessionId =
     typeof searchParams.session_id === "string" ? searchParams.session_id : null;
+  const purchase = await lookupCheckoutPurchase(sessionId);
 
   return (
     <>
@@ -41,7 +43,11 @@ export default function SuccessPage({
         </Reveal>
       </main>
       <Footer />
-      <SuccessTracker sessionId={sessionId} />
+      <SuccessTracker
+        sessionId={sessionId}
+        value={purchase?.value ?? null}
+        currency={purchase?.currency ?? null}
+      />
     </>
   );
 }
