@@ -13,14 +13,20 @@ import { META_PIXEL_ID, trackPageView } from "@/lib/metaPixel";
 export function MetaPixel() {
   const pathname = usePathname();
   const skipInitialPageView = useRef(true);
+  // Never load a third-party tracker on the admin pages: they show customer
+  // names, emails, addresses and signed photo links.
+  const isAdmin = pathname?.startsWith("/admin") ?? false;
 
   useEffect(() => {
+    if (isAdmin) return;
     if (skipInitialPageView.current) {
       skipInitialPageView.current = false;
       return;
     }
     return trackPageView();
-  }, [pathname]);
+  }, [pathname, isAdmin]);
+
+  if (isAdmin) return null;
 
   return (
     <>
@@ -33,6 +39,7 @@ n.queue=[];t=b.createElement(e);t.async=!0;
 t.src=v;s=b.getElementsByTagName(e)[0];
 s.parentNode.insertBefore(t,s)}(window,document,'script',
 'https://connect.facebook.net/en_US/fbevents.js');
+fbq.disablePushState=true;
 fbq('init','${META_PIXEL_ID}');
 fbq('track','PageView');`}
       </Script>

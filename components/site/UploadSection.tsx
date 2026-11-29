@@ -138,19 +138,23 @@ export function UploadSection() {
   const busy = stage === "validating" || stage === "converting";
   const priceCents = selectedPriceCents(printType);
 
-  // Customize section is the product page. Re-fires when the print changes so
-  // value matches the price on Order now. Deferred one tick so React Strict
-  // Mode's simulated remount does not send the event twice.
+  // Customize section is the product page: ViewContent once per page view
+  // (toggling the print type must not count extra views). Deferred one tick
+  // and ref-guarded so React Strict Mode's simulated remount doesn't double it.
+  const viewContentSent = useRef(false);
   useEffect(() => {
+    if (viewContentSent.current) return;
     let cancel = () => {};
     const timer = window.setTimeout(() => {
+      viewContentSent.current = true;
       cancel = trackViewContent(selectedProductName(printType), priceCents / 100);
     }, 0);
     return () => {
       window.clearTimeout(timer);
       cancel();
     };
-  }, [printType, priceCents]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Revoke object URLs on change/unmount.
   useEffect(

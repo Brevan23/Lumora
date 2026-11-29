@@ -108,8 +108,14 @@ export async function readChosenShipping(
   if (rateRef && typeof rateRef !== "string") {
     name = rateRef.display_name ?? null;
   } else if (typeof rateRef === "string") {
-    const fetched = await getStripe().shippingRates.retrieve(rateRef);
-    name = fetched.display_name ?? null;
+    // The name is display-only. Never let a Stripe lookup failure block the
+    // webhook from recording a paid order — the amount is already on the session.
+    try {
+      const fetched = await getStripe().shippingRates.retrieve(rateRef);
+      name = fetched.display_name ?? null;
+    } catch (err) {
+      console.error(`Could not read shipping rate ${rateRef}`, err);
+    }
   }
   return { name, amountCents: cost.amount_total };
 }
