@@ -23,7 +23,9 @@ import {
   SUPPORTED_INPUT_EXT,
   PRICE_CENTS,
   SHIPPING_BLURB,
+  PRODUCT_NAME,
 } from "@/lib/constants";
+import { trackInitiateCheckout, trackViewContent } from "@/lib/metaPixel";
 import type { Orientation, PrintType, ShipCountry } from "@/lib/types";
 import { UploadIcon, SpinnerIcon, CheckIcon, LockIcon } from "./icons";
 import { Reveal } from "./motion/Reveal";
@@ -65,6 +67,14 @@ const PRINT_OPTIONS: {
     thumb: "/images/print/colour.jpg",
   },
 ];
+
+function selectedPriceCents(printType: PrintType): number {
+  return printType === "color" ? PRICE_CENTS + COLOR_UPCHARGE_CENTS : PRICE_CENTS;
+}
+
+function selectedProductName(printType: PrintType): string {
+  return printType === "color" ? `${PRODUCT_NAME} (Full colour)` : PRODUCT_NAME;
+}
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -126,6 +136,21 @@ export function UploadSection() {
 
   const modalOpen = stage === "cropping";
   const busy = stage === "validating" || stage === "converting";
+  const priceCents = selectedPriceCents(printType);
+
+  // Customize section is the product page. Re-fires when the print changes so
+  // value matches the price on Order now. Deferred one tick so React Strict
+  // Mode's simulated remount does not send the event twice.
+  useEffect(() => {
+    let cancel = () => {};
+    const timer = window.setTimeout(() => {
+      cancel = trackViewContent(selectedProductName(printType), priceCents / 100);
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      cancel();
+    };
+  }, [printType, priceCents]);
 
   // Revoke object URLs on change/unmount.
   useEffect(
@@ -323,6 +348,7 @@ export function UploadSection() {
       const { url } = (await checkout.json()) as { url?: string };
       if (!url) throw new Error("no checkout url");
 
+      trackInitiateCheckout(priceCents / 100);
       window.location.assign(url);
     } catch (err) {
       console.error("order failed", err);
@@ -521,7 +547,7 @@ export function UploadSection() {
                   <SpinnerIcon width={20} height={20} /> Starting secure checkout…
                 </>
               ) : (
-                <>Order now · {formatMoney(printType === "color" ? PRICE_CENTS + COLOR_UPCHARGE_CENTS : PRICE_CENTS)}</>
+                <>Order now · {formatMoney(priceCents)}</>
               )}
             </button>
           </MotionButton>

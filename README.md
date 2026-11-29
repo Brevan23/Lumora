@@ -43,7 +43,7 @@ forwarder** running (see step 2).
 | `ADMIN_EMAIL` | Where new-order alerts go (in Resend test mode, your account-owner email) |
 | `ADMIN_PASSWORD` | A long, high-entropy random string (≥ 24 chars) |
 | `ADMIN_SESSION_SECRET` | **Required.** Signs the admin cookie; app fails closed if unset |
-| `NEXT_PUBLIC_META_PIXEL_ID` | Meta Pixel id — leave empty to disable tracking |
+| `NEXT_PUBLIC_META_PIXEL_ID` | Meta Pixel id. Optional — defaults to `1034017639410805` |
 
 Generate the admin secret/password:
 
@@ -105,10 +105,29 @@ listening for `checkout.session.completed`, and put its signing secret in
 - Visit `/admin`, enter the password. The session cookie is HMAC-signed,
   `httpOnly`, `Secure`, `SameSite=Lax`, and lasts 7 days.
 
-## 5. Meta Pixel (optional)
+## 5. Meta Pixel
 
-Set `NEXT_PUBLIC_META_PIXEL_ID` to fire `PageView` site-wide and `Purchase` on
-`/success` (deduplicated per Stripe session). Empty = disabled, renders nothing.
+The pixel loads on every page from `components/MetaPixel.tsx` (standard base
+code via `next/script`, `afterInteractive`). Set `NEXT_PUBLIC_META_PIXEL_ID` to
+override the id. When that variable is unset or empty, the site uses
+`1034017639410805`. `NEXT_PUBLIC_*` values are inlined at **build** time —
+change the id and redeploy.
+
+| Event | Where it fires | Parameters |
+| --- | --- | --- |
+| `PageView` | Every page load, and again on client-side route changes | — |
+| `ViewContent` | Home page customize section (`#create`) | `content_name`, `value` (selected print price), `currency` `CAD`. Sends again if the print option changes. |
+| `InitiateCheckout` | Immediately before the browser redirects to Stripe Checkout | `value` (the price on **Order now**), `currency` `CAD` |
+| `Purchase` | `/success` after Stripe redirects back, once per Checkout Session | `value` and `currency` from the paid Checkout Session `amount_total` (includes shipping and discounts). `eventID` is the Checkout Session id. A refresh does not send it again. |
+
+Shipping and promo codes are applied on the Stripe page, so `InitiateCheckout`
+is the product price and `Purchase` is the amount Stripe actually charged.
+
+To verify, use the Meta Pixel Helper extension or Events Manager → Test Events
+on pixel `1034017639410805`: load the home page (`PageView` + `ViewContent`),
+switch to Full colour (updated `ViewContent`), start checkout
+(`InitiateCheckout`, then the Stripe redirect), pay with test card `4242…`,
+and confirm `Purchase` on `/success` does not repeat on refresh.
 
 ---
 
@@ -167,6 +186,7 @@ app/
     admin/fulfill          Mark an order fulfilled (auth required)
 components/site/           Landing UI (Hero, HowItWorks, Showcase, Gallery,
                            UploadSection, FAQ, …)
+components/MetaPixel.tsx   Meta Pixel base code (PageView on route changes)
 components/admin/          Admin UI (LoginForm, AdminTable, FulfillButton)
 lib/                       Supabase/Stripe/Resend clients, auth, orders, types
 public/images/             Site imagery (hero, gallery/, how/, showcase/)

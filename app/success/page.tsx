@@ -4,6 +4,7 @@ import { Footer } from "@/components/site/Footer";
 import { CheckIcon } from "@/components/site/icons";
 import { Reveal } from "@/components/site/motion/Reveal";
 import { SuccessTracker } from "./SuccessTracker";
+import { lookupCheckoutPurchase } from "@/lib/checkoutPurchase";
 import { PRODUCTION_DAYS } from "@/lib/constants";
 import { shippingLabelForSession } from "@/lib/shipping";
 
@@ -16,7 +17,10 @@ export default async function SuccessPage({
 }) {
   const sessionId =
     typeof searchParams.session_id === "string" ? searchParams.session_id : null;
-  const shippingLabel = await shippingLabelForSession(sessionId);
+  const [shippingLabel, purchase] = await Promise.all([
+    shippingLabelForSession(sessionId),
+    lookupCheckoutPurchase(sessionId),
+  ]);
 
   return (
     <>
@@ -46,7 +50,11 @@ export default async function SuccessPage({
         </Reveal>
       </main>
       <Footer />
-      <SuccessTracker sessionId={sessionId} />
+      <SuccessTracker
+        sessionId={sessionId}
+        value={purchase?.value ?? null}
+        currency={purchase?.currency ?? null}
+      />
     </>
   );
 }
