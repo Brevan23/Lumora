@@ -11,6 +11,7 @@ import {
 import { generateAndStore } from "@/lib/stl-job";
 import { signDownloadToken } from "@/lib/auth";
 import { sendCustomerEmail, sendAdminEmail } from "@/lib/email";
+import { readChosenShipping } from "@/lib/shipping";
 import type { ShippingAddress } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -74,12 +75,17 @@ export async function POST(req: Request) {
       }
 
       const shipping = extractShipping(session);
+      // Read the selected rate before the paid transition so a Stripe blip
+      // retries the whole handler instead of saving an order with no method.
+      const chosen = await readChosenShipping(session);
 
       // (1) Atomic guarded paid-transition (idempotent on duplicate deliveries).
       await markOrderPaid(orderId, {
         customer_email: session.customer_details?.email ?? null,
         shipping_name: shipping.name,
         shipping_address: shipping.address,
+        shipping_method: chosen.name,
+        shipping_amount: chosen.amountCents,
         amount_total: session.amount_total ?? null,
         currency: session.currency ?? null,
       });

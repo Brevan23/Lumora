@@ -6,6 +6,9 @@ export type PrintType = "standard" | "color";
 
 export type FrameColor = "black" | "dark_gray";
 
+/** Destination chosen before Stripe Checkout. Each session only offers the rates for this country. */
+export type ShipCountry = "CA" | "US";
+
 /** Stripe address object shape (collected via Checkout shipping address). */
 export interface ShippingAddress {
   line1: string | null;
@@ -28,6 +31,10 @@ export interface Order {
   customer_email: string | null;
   shipping_name: string | null;
   shipping_address: ShippingAddress | null;
+  /** Checkout shipping rate display_name. Null on orders placed before shipping options. */
+  shipping_method: string | null;
+  /** Shipping charged, in cents. 0 is free Canada standard. Null when unknown. */
+  shipping_amount: number | null;
   amount_total: number | null;
   currency: string | null;
   customer_email_sent_at: string | null;

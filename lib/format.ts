@@ -7,6 +7,20 @@ export function formatMoney(cents: number, currency = "cad"): string {
   }).format(cents / 100);
 }
 
+/** "Express (Canada Post Xpresspost, 1-3 business days) · $20.00", or null when unknown. */
+export function formatShippingChoice(
+  name: string | null | undefined,
+  amountCents: number | null | undefined,
+  currency?: string | null,
+): string | null {
+  const hasName = typeof name === "string" && name.length > 0;
+  const hasAmount = typeof amountCents === "number";
+  if (!hasName && !hasAmount) return null;
+  const amount = hasAmount ? formatMoney(amountCents, currency ?? "cad") : null;
+  if (hasName && amount) return `${name} · ${amount}`;
+  return hasName ? name : amount;
+}
+
 export function formatAddressLines(addr: ShippingAddress | null): string[] {
   if (!addr) return [];
   const lines: string[] = [];

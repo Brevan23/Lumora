@@ -39,7 +39,7 @@ export async function POST(req: Request) {
   try {
     token = createShippingTokenValue();
   } catch (err) {
-    // ADMIN_SESSION_SECRET unset — email is saved, but no waiver cookie.
+    // ADMIN_SESSION_SECRET unset — email is saved, but no popup cookie.
     console.error("Could not sign free-shipping token", err);
     return NextResponse.json({ ok: true });
   }

@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronIcon } from "./icons";
 import { Reveal } from "./motion/Reveal";
 import { EASE_OUT } from "@/lib/motion";
-import { FRAME_LABEL, PRODUCTION_DAYS } from "@/lib/constants";
+import { FRAME_LABEL, PRODUCTION_DAYS, SHIPPING_BLURB } from "@/lib/constants";
 
 const FAQS = [
   {
@@ -13,7 +13,7 @@ const FAQS = [
   },
   {
     q: "How does delivery work?",
-    a: `We hand-make and ship your lithophane within an estimated ${PRODUCTION_DAYS} business days across Canada.`,
+    a: `We hand-make and ship your lithophane within an estimated ${PRODUCTION_DAYS} business days. ${SHIPPING_BLURB}.`,
   },
   {
     q: "What size is the frame?",

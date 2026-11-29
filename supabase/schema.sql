@@ -19,6 +19,8 @@ create table if not exists public.orders (
   customer_email text,                               -- session.customer_details.email
   shipping_name text,                                -- shipping_details.name
   shipping_address jsonb,                            -- { line1, line2, city, state, postal_code, country }
+  shipping_method text,                              -- Checkout shipping rate display_name
+  shipping_amount integer,                           -- cents, shipping_cost.amount_total (0 = free)
   amount_total integer,                              -- cents, session.amount_total
   currency text default 'cad',                       -- session.currency
   customer_email_sent_at timestamptz,                -- set once the customer confirmation has sent
@@ -33,6 +35,9 @@ alter table public.orders add column if not exists orientation text not null def
 -- For databases created before the print-type + frame-colour options:
 alter table public.orders add column if not exists print_type text not null default 'standard';
 alter table public.orders add column if not exists frame_color text not null default 'black';
+-- Chosen Checkout shipping rate (name + cents). Null on orders from before this column.
+alter table public.orders add column if not exists shipping_method text;
+alter table public.orders add column if not exists shipping_amount integer;
 
 -- Indexes
 create index if not exists orders_stripe_session_id_idx on public.orders (stripe_session_id);

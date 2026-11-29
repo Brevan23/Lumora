@@ -22,8 +22,9 @@ import {
   STORAGE_BUCKET,
   SUPPORTED_INPUT_EXT,
   PRICE_CENTS,
+  SHIPPING_BLURB,
 } from "@/lib/constants";
-import type { Orientation, PrintType } from "@/lib/types";
+import type { Orientation, PrintType, ShipCountry } from "@/lib/types";
 import { UploadIcon, SpinnerIcon, CheckIcon, LockIcon } from "./icons";
 import { Reveal } from "./motion/Reveal";
 import { MotionButton } from "./motion/Interactive";
@@ -40,6 +41,11 @@ type Stage =
   | "error";
 
 /** The two print tiers, each shown with a thumbnail of the same photo. */
+const SHIP_CHOICES: { value: ShipCountry; label: string; detail: string }[] = [
+  { value: "CA", label: "Canada", detail: "Free standard, or express" },
+  { value: "US", label: "United States", detail: "Flat rate" },
+];
+
 const PRINT_OPTIONS: {
   value: PrintType;
   label: string;
@@ -107,6 +113,7 @@ export function UploadSection() {
   const [zoom, setZoom] = useState(1);
   const [orientation, setOrientation] = useState<Orientation>(DEFAULT_ORIENTATION);
   const [printType, setPrintType] = useState<PrintType>(DEFAULT_PRINT_TYPE);
+  const [shipCountry, setShipCountry] = useState<ShipCountry>("CA");
   const [dragging, setDragging] = useState(false);
   const reduce = useReducedMotion();
 
@@ -309,6 +316,7 @@ export function UploadSection() {
           orientation,
           printType,
           frameColor: DEFAULT_FRAME_COLOR,
+          shipCountry,
         }),
       });
       if (!checkout.ok) throw new Error("checkout failed");
@@ -465,6 +473,37 @@ export function UploadSection() {
                 })}
               </div>
             </div>
+
+            <div>
+              <p className="mb-2 text-sm font-medium text-ink">Ship to</p>
+              <div
+                role="group"
+                aria-label="Ship to"
+                className="grid grid-cols-2 gap-3"
+              >
+                {SHIP_CHOICES.map(({ value, label, detail }) => {
+                  const selected = shipCountry === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setShipCountry(value)}
+                      aria-pressed={selected}
+                      className={`rounded-2xl border px-3 py-3 text-left transition-[border-color,box-shadow,background-color] duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 ${
+                        selected
+                          ? "border-amber-deep bg-sand/60 shadow-glow-amber-sm"
+                          : "border-line bg-white hover:border-ink/30"
+                      }`}
+                    >
+                      <span className="block text-sm font-semibold text-ink">
+                        {label}
+                      </span>
+                      <span className="block text-xs text-muted">{detail}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           <MotionButton
@@ -487,9 +526,9 @@ export function UploadSection() {
             </button>
           </MotionButton>
 
-          <p className="mt-3 flex items-center justify-center gap-2 text-xs text-muted">
-            <LockIcon width={14} height={14} /> Secure checkout with Stripe · Ships
-            across Canada
+          <p className="mt-3 flex items-start justify-center gap-2 text-center text-xs text-muted">
+            <LockIcon width={14} height={14} className="mt-0.5 shrink-0" />
+            <span>Secure checkout with Stripe · {SHIPPING_BLURB}</span>
           </p>
         </Reveal>
       </div>

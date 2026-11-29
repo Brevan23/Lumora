@@ -1,4 +1,9 @@
-import { formatMoney, formatAddressLines, formatDate } from "@/lib/format";
+import {
+  formatMoney,
+  formatAddressLines,
+  formatDate,
+  formatShippingChoice,
+} from "@/lib/format";
 import type { Order } from "@/lib/types";
 import { BRAND } from "@/lib/constants";
 import { FulfillButton } from "./FulfillButton";
@@ -59,6 +64,11 @@ export function AdminTable({ rows }: { rows: AdminRow[] }) {
               <tbody className="divide-y divide-line">
                 {rows.map(({ order, downloadUrl, stlUrl, previewUrl }) => {
                   const lines = formatAddressLines(order.shipping_address);
+                  const shippingChoice = formatShippingChoice(
+                    order.shipping_method,
+                    order.shipping_amount,
+                    order.currency,
+                  );
                   return (
                     <tr key={order.id} className="align-top">
                       <td className="whitespace-nowrap px-4 py-4 text-muted">
@@ -84,6 +94,9 @@ export function AdminTable({ rows }: { rows: AdminRow[] }) {
                               <div key={i}>{line}</div>
                             ))}
                           </div>
+                        ) : null}
+                        {shippingChoice ? (
+                          <div className="mt-1 font-medium">{shippingChoice}</div>
                         ) : null}
                       </td>
                       <td className="whitespace-nowrap px-4 py-4">
