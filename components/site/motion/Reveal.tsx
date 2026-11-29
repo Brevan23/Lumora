@@ -1,33 +1,40 @@
 "use client";
 
-import { motion, useReducedMotion, type Variants } from "framer-motion";
+import { useReducedMotionSafe } from "./useReducedMotionSafe";
+import { motion, type Variants } from "framer-motion";
 import type { ReactNode } from "react";
-import { DURATION, EASE_OUT, VIEWPORT } from "@/lib/motion";
+import { VIEWPORT } from "@/lib/motion";
+import { EASE_ENTER } from "./ease";
+
+/** Content entrances: short, soft, transform + opacity only. */
+const REVEAL_S = 0.45;
 
 /**
  * Reveal — softly fades + rises its children into view once, as they scroll in.
- * Respects prefers-reduced-motion (renders instantly, no transform).
+ * Respects prefers-reduced-motion (appears instantly, no transform).
+ *
+ * The markup is identical either way: reduced motion is unknown on the server,
+ * so swapping elements on it caused hydration mismatches. Only timing changes.
  */
 export function Reveal({
   children,
   className,
   delay = 0,
-  y = 24,
+  y = 14,
 }: {
   children: ReactNode;
   className?: string;
   delay?: number;
   y?: number;
 }) {
-  const reduce = useReducedMotion();
-  if (reduce) return <div className={className}>{children}</div>;
+  const reduce = useReducedMotionSafe();
   return (
     <motion.div
       className={className}
       initial={{ opacity: 0, y }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={VIEWPORT}
-      transition={{ duration: DURATION.base, ease: EASE_OUT, delay }}
+      transition={reduce ? { duration: 0 } : { duration: REVEAL_S, ease: EASE_ENTER, delay }}
     >
       {children}
     </motion.div>
@@ -36,12 +43,17 @@ export function Reveal({
 
 const groupVariants: Variants = {
   hidden: {},
-  visible: { transition: { staggerChildren: 0.1, delayChildren: 0.05 } },
+  visible: { transition: { staggerChildren: 0.05, delayChildren: 0.03 } },
+};
+
+const itemVariantsInstant: Variants = {
+  hidden: { opacity: 0 },
+  visible: { opacity: 1, transition: { duration: 0 } },
 };
 
 const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 24 },
-  visible: { opacity: 1, y: 0, transition: { duration: DURATION.base, ease: EASE_OUT } },
+  hidden: { opacity: 0, y: 14 },
+  visible: { opacity: 1, y: 0, transition: { duration: REVEAL_S, ease: EASE_ENTER } },
 };
 
 /**
@@ -56,12 +68,11 @@ export function RevealGroup({
   children: ReactNode;
   className?: string;
 }) {
-  const reduce = useReducedMotion();
-  if (reduce) return <div className={className}>{children}</div>;
+  const reduce = useReducedMotionSafe();
   return (
     <motion.div
       className={className}
-      variants={groupVariants}
+      variants={reduce ? undefined : groupVariants}
       initial="hidden"
       whileInView="visible"
       viewport={VIEWPORT}
@@ -78,10 +89,12 @@ export function RevealItem({
   children: ReactNode;
   className?: string;
 }) {
-  const reduce = useReducedMotion();
-  if (reduce) return <div className={className}>{children}</div>;
+  const reduce = useReducedMotionSafe();
   return (
-    <motion.div className={className} variants={itemVariants}>
+    <motion.div
+      className={className}
+      variants={reduce ? itemVariantsInstant : itemVariants}
+    >
       {children}
     </motion.div>
   );

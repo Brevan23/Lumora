@@ -1,5 +1,6 @@
 "use client";
-import { motion, useReducedMotion } from "framer-motion";
+import { useReducedMotionSafe } from "./useReducedMotionSafe";
+import { motion } from "framer-motion";
 import { SPRING } from "@/lib/motion";
 import type { ReactNode } from "react";
 
@@ -24,7 +25,7 @@ export function MotionCard({
   lift?: number;
   tabIndex?: number;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   return (
     <motion.div
       className={className}
@@ -52,10 +53,15 @@ export function MotionButton({
   className?: string;
   disabled?: boolean;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const active = !reduce && !disabled;
   return (
     <motion.div
+      // Decorative wrapper: the <a>/<button> inside is the real tab stop. A fixed
+      // tabIndex also keeps server and client HTML identical: framer adds
+      // tabindex="0" to anything with whileTap, and whileTap depends on reduced
+      // motion, which the server cannot know.
+      tabIndex={-1}
       className={`inline-flex ${className ?? ""}`}
       whileHover={active ? { y: -2, scale: 1.025 } : undefined}
       whileTap={active ? { scale: 0.97 } : undefined}

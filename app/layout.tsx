@@ -17,9 +17,9 @@ const inter = Inter({
   display: "swap",
 });
 
-const TITLE = `${BRAND} · Custom Photo Lithophanes`;
+const TITLE = `${BRAND}, photo lithophanes made in Canada`;
 const DESCRIPTION =
-  "Turn a favourite photo into a glowing keepsake. Hand-crafted custom photo lithophanes.";
+  "Your photograph as a lithophane: a white relief plate that glows when lit, set in a black frame with its own light. Made in Canada.";
 
 export const metadata: Metadata = {
   // Absolute-URL base for the file-based opengraph-image / twitter-image.
@@ -43,10 +43,12 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${fraunces.variable} ${inter.variable}`}>
-      <body className="bg-ivory font-sans text-ink antialiased">
+      <body className="bg-night font-sans text-ink antialiased">
+        {/* First in the body so its afterInteractive effect defines window.fbq
+            before any child's effect tries to track an event. */}
+        <MetaPixel />
         {children}
         <FreeShippingPopup />
-        <MetaPixel />
       </body>
     </html>
   );

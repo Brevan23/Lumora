@@ -5,9 +5,16 @@ import { trackPurchase } from "@/components/MetaPixel";
 /**
  * Fires the Meta Pixel Purchase event once per session_id. A sessionStorage
  * guard + the Pixel eventID (the session id) prevent double-counting on
- * refresh/bookmark.
+ * refresh/bookmark. `valueCents` is the Stripe amount_total resolved on the
+ * server; null falls the helper back to the flat base price.
  */
-export function SuccessTracker({ sessionId }: { sessionId: string | null }) {
+export function SuccessTracker({
+  sessionId,
+  valueCents,
+}: {
+  sessionId: string | null;
+  valueCents: number | null;
+}) {
   useEffect(() => {
     if (!sessionId) return;
     const key = `lumora_purchase_${sessionId}`;
@@ -17,8 +24,8 @@ export function SuccessTracker({ sessionId }: { sessionId: string | null }) {
     } catch {
       // sessionStorage unavailable — the Pixel eventID still dedupes server-side.
     }
-    trackPurchase(sessionId);
-  }, [sessionId]);
+    trackPurchase(sessionId, valueCents ?? undefined);
+  }, [sessionId, valueCents]);
 
   return null;
 }

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useReducedMotion } from "framer-motion";
+import { useReducedMotionSafe } from "./useReducedMotionSafe";
 
 /**
  * True only when scroll-linked motion should actually run: a large screen AND the
@@ -12,7 +12,7 @@ import { useReducedMotion } from "framer-motion";
  * it after mount (a static->static transition, no layout shift).
  */
 export function useScrollMotion(): boolean {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const [large, setLarge] = useState(true);
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 768px)");

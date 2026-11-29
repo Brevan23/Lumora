@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { CHECKOUT_ATTEMPT_EVENT, CHECKOUT_PROCEED_EVENT } from "@/lib/freeShippingGate";
+import { EASE_ENTER, EASE_EXIT } from "./motion/ease";
 
 const SESSION_SHOWN_KEY = "free_shipping_popup_shown";
 const SUBSCRIBED_KEY = "free_shipping_popup_subscribed";
@@ -26,6 +27,8 @@ export function FreeShippingPopup() {
   const [openedForCheckout, setOpenedForCheckout] = useState(false);
   const shownRef = useRef(false);
   const emailInputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
   const openedForCheckoutRef = useRef(false);
 
   useEffect(() => {
@@ -59,6 +62,23 @@ export function FreeShippingPopup() {
     }
   }, [stage]);
 
+  // While open: remember what had focus (restored on close) and lock the page
+  // scroll underneath, keeping the scrollbar's space so nothing shifts.
+  const isOpen = stage !== "hidden";
+  useEffect(() => {
+    if (!isOpen) return;
+    restoreFocusRef.current = document.activeElement as HTMLElement | null;
+    const { overflow, paddingRight } = document.body.style;
+    const gap = window.innerWidth - document.documentElement.clientWidth;
+    document.body.style.overflow = "hidden";
+    if (gap > 0) document.body.style.paddingRight = `${gap}px`;
+    return () => {
+      document.body.style.overflow = overflow;
+      document.body.style.paddingRight = paddingRight;
+      restoreFocusRef.current?.focus?.({ preventScroll: true });
+    };
+  }, [isOpen]);
+
   const close = useCallback(() => {
     setStage("hidden");
     if (openedForCheckoutRef.current) {
@@ -72,7 +92,27 @@ export function FreeShippingPopup() {
     if (stage === "hidden") return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape") {
+        close();
+        return;
+      }
+      // Keep Tab inside the dialog.
+      const dialog = dialogRef.current;
+      if (e.key !== "Tab" || !dialog) return;
+      const focusables = Array.from(
+        dialog.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled]), a[href]"),
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !dialog.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !dialog.contains(active))) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -122,7 +162,7 @@ export function FreeShippingPopup() {
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(data?.error ?? "Something went wrong. Please try again.");
+        throw new Error(data?.error ?? "That did not work. Please try again.");
       }
       localStorage.setItem(SUBSCRIBED_KEY, "1");
       setStage("success");
@@ -133,7 +173,7 @@ export function FreeShippingPopup() {
       }
       setTimeout(close, 2000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      setError(err instanceof Error ? err.message : "That did not work. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -145,49 +185,60 @@ export function FreeShippingPopup() {
     <AnimatePresence>
       {stage !== "hidden" && (
         <motion.div
+          key="scrim"
           initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-espresso/60 px-4"
+          animate={{ opacity: 1, transition: { duration: 0.24, ease: EASE_ENTER } }}
+          exit={{ opacity: 0, transition: { duration: 0.15, ease: EASE_EXIT } }}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 px-4 pb-6 sm:items-center sm:pb-0"
           onClick={close}
         >
           <motion.div
-            initial={{ opacity: 0, y: 12, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.98 }}
-            transition={{ duration: 0.2 }}
-            className="card relative w-full max-w-sm p-8 text-center"
+            ref={dialogRef}
+            // Grows up from its bottom edge (on phones it rises from the bottom
+            // of the screen, where the checkout button is).
+            style={{ transformOrigin: "50% 100%" }}
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.28, ease: EASE_ENTER } }}
+            exit={{ opacity: 0, y: 8, scale: 0.98, transition: { duration: 0.15, ease: EASE_EXIT } }}
+            className="relative w-full max-w-sm overflow-hidden rounded-2xl border border-amber-soft/15 bg-night-raise p-8 text-center text-bone shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)]"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
             aria-labelledby="free-shipping-popup-title"
           >
+            {/* A faint pool of light at the top of the panel. */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 -top-24 h-48"
+              style={{ background: "radial-gradient(closest-side, rgba(224,161,64,0.16), rgba(224,161,64,0))" }}
+            />
             <button
               type="button"
               onClick={close}
               aria-label="Close"
-              className="absolute right-4 top-4 text-muted transition-colors hover:text-ink"
+              className="absolute right-2 top-2 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full text-bone/60 transition-colors duration-150 hover:text-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
             >
-              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-                <path d="M1 1l16 16M17 1L1 17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                <path d="M1 1l16 16M17 1L1 17" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
               </svg>
             </button>
 
             {stage === "success" ? (
-              <p id="free-shipping-popup-title" className="font-display text-xl font-semibold text-ink">
-                You&rsquo;re set — free shipping applied!
+              <p id="free-shipping-popup-title" className="relative py-4 font-display text-2xl font-light text-ivory">
+                Shipping is complimentary on this <em className="accent">order.</em>
               </p>
             ) : (
-              <>
-                <h2 id="free-shipping-popup-title" className="font-display text-2xl font-semibold tracking-tight text-ink">
-                  Get free shipping
+              <div className="relative">
+                <span aria-hidden className="gold-rule mx-auto bg-gradient-to-r from-transparent via-amber-soft to-transparent" />
+                <h2 id="free-shipping-popup-title" className="mt-5 font-display text-3xl font-light tracking-tight text-ivory">
+                  Complimentary <em className="accent">shipping</em>
                 </h2>
-                <p className="mt-2 text-sm text-muted">
-                  Enter your email and skip the $10 shipping fee on your order.
+                <p className="mt-3 text-sm leading-relaxed text-bone/70">
+                  Leave your email and we will ship this order at no charge.
                 </p>
-                <form onSubmit={handleSubmit} className="mt-6 space-y-3">
+                <form onSubmit={handleSubmit} className="mt-7 space-y-3">
                   <label htmlFor="free-shipping-email" className="sr-only">
-                    Email address
+                    Email
                   </label>
                   <input
                     ref={emailInputRef}
@@ -197,23 +248,23 @@ export function FreeShippingPopup() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full rounded-full border border-line px-5 py-3 text-center text-ink outline-none focus-visible:ring-2 focus-visible:ring-amber"
+                    className="min-h-[48px] w-full rounded-full border border-amber-soft/20 bg-night px-5 py-3 text-center text-ivory outline-none transition-colors duration-150 placeholder:text-bone/45 focus-visible:border-amber-soft/60 focus-visible:ring-2 focus-visible:ring-amber/40"
                   />
-                  {error && <p className="text-sm text-red-700">{error}</p>}
+                  {error && <p className="text-sm text-[#F2A38C]">{error}</p>}
                   <button type="submit" disabled={submitting} className="btn-primary w-full">
-                    {submitting ? "Submitting…" : "Get free shipping"}
+                    {submitting ? "Applying" : "Apply to my order"}
                   </button>
                   {openedForCheckout && (
                     <button
                       type="button"
                       onClick={close}
-                      className="text-sm text-muted underline-offset-2 hover:text-ink hover:underline"
+                      className="inline-flex min-h-[44px] items-center text-sm text-bone/65 underline-offset-4 transition-colors duration-150 hover:text-ivory hover:underline"
                     >
-                      No thanks, continue to checkout
+                      Continue without
                     </button>
                   )}
                 </form>
-              </>
+              </div>
             )}
           </motion.div>
         </motion.div>
