@@ -26,12 +26,33 @@ export const CROP_ASPECT: Record<Orientation, number> = {
 /** Full-colour (CMYK) print upcharge over the base price, in cents. */
 export const COLOR_UPCHARGE_CENTS = 1000;
 
-/** Flat shipping fee in cents (CAD), charged by default. Waived via the
- * free-shipping popup (see FREE_SHIPPING_COOKIE). */
-export const SHIPPING_CENTS = 1000;
+/**
+ * Checkout shipping, in cents (CAD). Product prices are separate.
+ * Express can also be overridden without a code change by setting
+ * EXPRESS_SHIPPING_CENTS (integer cents). The env value wins when it is a
+ * non-negative integer; see lib/shipping.ts.
+ */
+export const CA_STANDARD_SHIPPING_CENTS = 0;
+export const CA_STANDARD_TRANSIT_DAYS = { min: 3, max: 8 } as const;
+export const CA_STANDARD_SHIPPING_LABEL =
+  `Free shipping (Canada Post, ${CA_STANDARD_TRANSIT_DAYS.min}-${CA_STANDARD_TRANSIT_DAYS.max} business days)`;
 
-/** Cookie set by /api/subscribe once an email is captured; its presence and
- * validity (see lib/shippingToken.ts) waives SHIPPING_CENTS at checkout. */
+export const EXPRESS_SHIPPING_CENTS = 2000;
+export const EXPRESS_TRANSIT_DAYS = { min: 1, max: 3 } as const;
+export const EXPRESS_SHIPPING_LABEL =
+  `Express (Canada Post Xpresspost, ${EXPRESS_TRANSIT_DAYS.min}-${EXPRESS_TRANSIT_DAYS.max} business days)`;
+
+export const US_SHIPPING_CENTS = 1500;
+export const US_SHIPPING_LABEL = "US shipping (Canada Post)";
+/** Shown by Stripe beside the US rate. Not part of US_SHIPPING_LABEL. */
+export const US_TRANSIT_DAYS = { min: 6, max: 12 } as const;
+
+/** Site copy wherever shipping is described. */
+export const SHIPPING_BLURB =
+  "Free shipping across Canada, express and US shipping available at checkout";
+
+/** Cookie set by /api/subscribe when an email is captured. Checkout does not
+ * read it — Canada standard shipping is free on every order. */
 export const FREE_SHIPPING_COOKIE = "lumora_free_shipping";
 export const FREE_SHIPPING_TOKEN_MAX_AGE_SECONDS = 60 * 60 * 24; // 24 hours
 

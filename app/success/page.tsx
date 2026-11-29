@@ -5,16 +5,18 @@ import { CheckIcon } from "@/components/site/icons";
 import { Reveal } from "@/components/site/motion/Reveal";
 import { SuccessTracker } from "./SuccessTracker";
 import { PRODUCTION_DAYS } from "@/lib/constants";
+import { shippingLabelForSession } from "@/lib/shipping";
 
 export const dynamic = "force-dynamic";
 
-export default function SuccessPage({
+export default async function SuccessPage({
   searchParams,
 }: {
   searchParams: { session_id?: string };
 }) {
   const sessionId =
     typeof searchParams.session_id === "string" ? searchParams.session_id : null;
+  const shippingLabel = await shippingLabelForSession(sessionId);
 
   return (
     <>
@@ -33,8 +35,11 @@ export default function SuccessPage({
           </p>
           <p className="mt-2 text-muted">
             We hand-craft and ship within an estimated {PRODUCTION_DAYS} business
-            days across Canada.
+            days.
           </p>
+          {shippingLabel ? (
+            <p className="mt-2 text-muted">Shipping: {shippingLabel}</p>
+          ) : null}
           <Link href="/" className="btn-secondary mt-8">
             Back to home
           </Link>

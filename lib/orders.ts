@@ -40,6 +40,8 @@ export interface PaidFields {
   customer_email: string | null;
   shipping_name: string | null;
   shipping_address: ShippingAddress | null;
+  shipping_method: string | null;
+  shipping_amount: number | null;
   amount_total: number | null;
   currency: string | null;
 }

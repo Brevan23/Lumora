@@ -175,15 +175,15 @@ export function FreeShippingPopup() {
 
             {stage === "success" ? (
               <p id="free-shipping-popup-title" className="font-display text-xl font-semibold text-ink">
-                You&rsquo;re set — free shipping applied!
+                Thanks — you&rsquo;re on the list.
               </p>
             ) : (
               <>
                 <h2 id="free-shipping-popup-title" className="font-display text-2xl font-semibold tracking-tight text-ink">
-                  Get free shipping
+                  Free shipping across Canada
                 </h2>
                 <p className="mt-2 text-sm text-muted">
-                  Enter your email and skip the $10 shipping fee on your order.
+                  Express and US shipping are available at checkout. Leave your email if you&rsquo;d like to hear from us.
                 </p>
                 <form onSubmit={handleSubmit} className="mt-6 space-y-3">
                   <label htmlFor="free-shipping-email" className="sr-only">
@@ -201,7 +201,7 @@ export function FreeShippingPopup() {
                   />
                   {error && <p className="text-sm text-red-700">{error}</p>}
                   <button type="submit" disabled={submitting} className="btn-primary w-full">
-                    {submitting ? "Submitting…" : "Get free shipping"}
+                    {submitting ? "Submitting…" : "Save my email"}
                   </button>
                   {openedForCheckout && (
                     <button

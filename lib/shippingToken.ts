@@ -7,7 +7,7 @@ const PREFIX = "shipping:";
 
 function sign(payload: string): string {
   // Reuses ADMIN_SESSION_SECRET (already required elsewhere) — throws if
-  // unset, so an unconfigured server fails closed (normal shipping applies).
+  // unset, so an unconfigured server fails closed (the cookie is rejected).
   return createHmac("sha256", requireEnv("ADMIN_SESSION_SECRET"))
     .update(payload)
     .digest("hex");
@@ -32,7 +32,7 @@ export function verifyShippingTokenValue(value: string | undefined): boolean {
   try {
     expectedSig = sign(payload);
   } catch {
-    return false; // secret missing => deny => normal shipping applies
+    return false; // secret missing => reject the cookie
   }
 
   const a = Buffer.from(providedSig);

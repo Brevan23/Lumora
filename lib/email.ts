@@ -1,7 +1,7 @@
 import "server-only";
 import { Resend } from "resend";
 import { requireEnv, getEnv } from "@/lib/env";
-import { formatMoney, formatAddressLines } from "./format";
+import { formatMoney, formatAddressLines, formatShippingChoice } from "./format";
 import { BRAND, PRODUCTION_DAYS } from "./constants";
 import type { Order } from "./types";
 
@@ -55,6 +55,36 @@ function button(href: string, label: string): string {
   return `<a href="${href}" style="display:inline-block;background:${AMBER};color:${INK};text-decoration:none;font-weight:600;padding:12px 20px;border-radius:999px;">${label}</a>`;
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function shippingRow(order: Order): string {
+  const choice = formatShippingChoice(
+    order.shipping_method,
+    order.shipping_amount,
+    order.currency,
+  );
+  if (!choice) return "";
+  return `<tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Shipping</td><td><strong>${escapeHtml(choice)}</strong></td></tr>`;
+}
+
+/** Extra line so a paid upgrade or a US destination is obvious while packing. */
+function fulfillmentNote(method: string | null): string {
+  if (!method) return "";
+  if (method.startsWith("Express")) {
+    return `<p style="margin:0 0 16px;line-height:1.6;font-weight:700;">Express shipping — send this order by Canada Post Xpresspost.</p>`;
+  }
+  if (method.startsWith("US shipping")) {
+    return `<p style="margin:0 0 16px;line-height:1.6;font-weight:700;">US shipping — ship with Canada Post to a United States address.</p>`;
+  }
+  return "";
+}
+
 /** Customer confirmation. Throws on Resend error so the webhook returns 5xx and Stripe retries. */
 export async function sendCustomerEmail(order: Order): Promise<void> {
   if (!order.customer_email) return; // no recipient; don't block the paid flow
@@ -67,9 +97,10 @@ export async function sendCustomerEmail(order: Order): Promise<void> {
     <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;font-size:14px;color:${INK};">
       <tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Order</td><td><strong>#${orderRef(order.id)}</strong></td></tr>
       ${amount ? `<tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Total paid</td><td><strong>${amount}</strong></td></tr>` : ""}
+      ${shippingRow(order)}
     </table>
     <p style="margin:0 0 8px;font-weight:600;">What happens next</p>
-    <p style="margin:0 0 16px;line-height:1.6;color:${MUTED};">We hand-craft your lithophane and ship it within an estimated ${PRODUCTION_DAYS} business days across Canada, ready to display.</p>
+    <p style="margin:0 0 16px;line-height:1.6;color:${MUTED};">We hand-craft your lithophane and ship it within an estimated ${PRODUCTION_DAYS} business days, ready to display.</p>
     <p style="margin:0;line-height:1.6;">With warmth,<br/>The ${BRAND} team</p>`;
   const { error } = await getResend().emails.send(
     {
@@ -106,8 +137,10 @@ export async function sendAdminEmail(
     : "";
   const body = `
     <p style="margin:0 0 16px;line-height:1.6;">A new paid order is ready to fulfill${links?.stlUrl ? ". Your print-ready STL is below." : "."}</p>
+    ${fulfillmentNote(order.shipping_method)}
     <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;font-size:14px;color:${INK};">
       <tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Order</td><td><strong>#${orderRef(order.id)}</strong> <span style="color:${MUTED};">(${order.id})</span></td></tr>
+      ${shippingRow(order)}
       <tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Print</td><td>${order.print_type === "color" ? "Full colour (CMYK)" : "Standard (monochrome)"}</td></tr>
       <tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Frame</td><td>${order.frame_color === "dark_gray" ? "Dark gray" : "Black"}</td></tr>
       <tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Orientation</td><td style="text-transform:capitalize;">${order.orientation ?? "portrait"}</td></tr>
