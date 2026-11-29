@@ -112,13 +112,15 @@ export async function POST(req: Request) {
           stlUrl = `${base}/api/download?o=${order.id}&kind=stl&t=${token}`;
           previewUrl = `${base}/api/download?o=${order.id}&kind=preview&t=${token}`;
         }
-        if (order.customer_email && !order.customer_email_sent_at) {
-          await sendCustomerEmail(order); // throws -> 5xx -> Stripe retries
-          await markCustomerEmailSent(order.id);
-        }
+        // Admin alert goes FIRST so a customer-email failure (bad address,
+        // provider rejection) can never stop the owner hearing about a paid order.
         if (!order.admin_email_sent_at) {
           await sendAdminEmail(order, { stlUrl, previewUrl });
           await markAdminEmailSent(order.id);
+        }
+        if (order.customer_email && !order.customer_email_sent_at) {
+          await sendCustomerEmail(order); // throws -> 5xx -> Stripe retries (admin already marked, not re-sent)
+          await markCustomerEmailSent(order.id);
         }
       }
     }
