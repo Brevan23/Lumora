@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
-import { CheckIcon } from "@/components/site/icons";
 import { Reveal } from "@/components/site/motion/Reveal";
+import { Atmosphere } from "@/components/site/Atmosphere";
+import type { Metadata } from "next";
 import { SuccessTracker } from "./SuccessTracker";
 import { lookupCheckoutPurchase } from "@/lib/checkoutPurchase";
-import { PRODUCTION_DAYS } from "@/lib/constants";
 import { shippingLabelForSession } from "@/lib/shipping";
+import { BRAND, PRODUCTION_DAYS } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: `Order received, ${BRAND}` };
 
 export default async function SuccessPage({
   searchParams,
@@ -17,6 +20,8 @@ export default async function SuccessPage({
 }) {
   const sessionId =
     typeof searchParams.session_id === "string" ? searchParams.session_id : null;
+  // Both helpers catch their own errors and return null, so a bad or forged
+  // session id can never break this page. Purchase only fires for paid sessions.
   const [shippingLabel, purchase] = await Promise.all([
     shippingLabelForSession(sessionId),
     lookupCheckoutPurchase(sessionId),
@@ -25,29 +30,55 @@ export default async function SuccessPage({
   return (
     <>
       <Header />
-      <main className="container-content flex min-h-[62vh] max-w-xl flex-col items-center justify-center py-28 text-center">
-        <Reveal className="flex flex-col items-center">
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-sand text-amber-deep shadow-glow-amber-sm">
-            <CheckIcon width={30} height={30} />
-          </span>
-          <h1 className="mt-6 font-display text-4xl font-semibold tracking-tight text-balance">
-            Payment received
-          </h1>
-          <p className="mt-4 text-lg leading-relaxed text-muted text-pretty">
-            Thank you. Your custom photo lithophane is on its way into
-            production. Your confirmation email is on its way to your inbox.
-          </p>
-          <p className="mt-2 text-muted">
-            We hand-craft and ship within an estimated {PRODUCTION_DAYS} business
-            days.
-          </p>
-          {shippingLabel ? (
-            <p className="mt-2 text-muted">Shipping: {shippingLabel}</p>
-          ) : null}
-          <Link href="/" className="btn-secondary mt-8">
-            Back to home
-          </Link>
-        </Reveal>
+      <Atmosphere />
+      <main className="relative z-[1] text-bone">
+        <div
+          aria-hidden
+          className="light-pool pointer-events-none absolute left-1/2 top-[38%] h-[80vh] w-[120vw] max-w-[1200px] -translate-x-1/2 -translate-y-1/2"
+        />
+        <div className="container-content relative flex min-h-[78svh] max-w-xl flex-col items-center justify-center pb-24 pt-36 text-center">
+          <Reveal className="flex flex-col items-center">
+            {/* The end of the flow: a ring of light, and a check that draws in. */}
+            <span className="relative flex h-20 w-20 items-center justify-center rounded-full border border-amber-soft/25 text-amber-soft">
+              <span
+                aria-hidden
+                className="pointer-events-none absolute -inset-10 rounded-full"
+                style={{ background: "radial-gradient(closest-side, rgba(224,161,64,0.22), rgba(224,161,64,0))" }}
+              />
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="relative">
+                <path
+                  d="m5 12 4.5 4.5L19 7"
+                  pathLength={1}
+                  stroke="currentColor"
+                  strokeWidth={1.5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray={1}
+                  className="animate-drawcheck motion-reduce:animate-none"
+                />
+              </svg>
+            </span>
+            <span aria-hidden className="gold-rule mx-auto mt-10 bg-gradient-to-r from-transparent via-amber-soft to-transparent" />
+            <h1 className="section-title mt-6">
+              Thank <em className="accent">you</em>
+            </h1>
+            <p className="mt-6 text-lg leading-relaxed text-bone/75 text-pretty">
+              Your order is in. A confirmation is on its way to your inbox.
+            </p>
+            <p className="mt-2 leading-relaxed text-bone/70 text-pretty">
+              We make each piece to order and ship it within an estimated{" "}
+              {PRODUCTION_DAYS.replace(/\s*[–-]\s*/, " to ")} business days.
+            </p>
+            {shippingLabel ? (
+              <p className="mt-2 leading-relaxed text-bone/70 text-pretty">
+                Shipping: {shippingLabel}
+              </p>
+            ) : null}
+            <Link href="/" className="btn-ghost-light mt-10">
+              Return to the site
+            </Link>
+          </Reveal>
+        </div>
       </main>
       <Footer />
       <SuccessTracker

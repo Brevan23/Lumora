@@ -1,27 +1,34 @@
 import { Header } from "@/components/site/Header";
-import { Hero } from "@/components/site/Hero";
+import { ScrollHero } from "@/components/site/hero/ScrollHero";
 import { HowItWorks } from "@/components/site/HowItWorks";
-import { Showcase } from "@/components/site/Showcase";
 import { Gallery } from "@/components/site/Gallery";
-import { UploadSection } from "@/components/site/UploadSection";
 import { Testimonials } from "@/components/site/Testimonials";
+import { TrustStrip } from "@/components/site/TrustStrip";
 import { Faq } from "@/components/site/Faq";
+import { Closing } from "@/components/site/Closing";
 import { Footer } from "@/components/site/Footer";
+import { Atmosphere } from "@/components/site/Atmosphere";
+import { TrackViewContent } from "@/components/TrackViewContent";
 
 export default function Home() {
   return (
     <>
       <Header overHero />
-      <main>
-        <Hero />
+      {/* Dust and grain for everything below the hero; they wait for #top. */}
+      <Atmosphere afterId="top" />
+      <main className="relative z-[1] text-bone">
+        <ScrollHero />
         <HowItWorks />
-        <Showcase />
         <Gallery />
-        <UploadSection />
         <Testimonials />
+        <div className="container-content py-6">
+          <TrustStrip />
+        </div>
         <Faq />
+        <Closing />
       </main>
       <Footer />
+      <TrackViewContent />
     </>
   );
 }

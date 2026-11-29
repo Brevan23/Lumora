@@ -1,106 +1,100 @@
 "use client";
 import { useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ChevronIcon } from "./icons";
+import { CONTACT_EMAIL, FRAME_LABEL, PRODUCTION_DAYS, SHIPPING_BLURB } from "@/lib/constants";
+import { SectionHeading } from "./SectionHeading";
 import { Reveal } from "./motion/Reveal";
-import { EASE_OUT } from "@/lib/motion";
-import { FRAME_LABEL, PRODUCTION_DAYS, SHIPPING_BLURB } from "@/lib/constants";
+
+/** "3–5" reads better in prose as "3 to 5". */
+const DAYS = PRODUCTION_DAYS.replace(/\s*[–-]\s*/, " to ");
 
 const FAQS = [
   {
-    q: "What photos work best?",
-    a: "Clear, well-lit photos with good contrast and a defined subject look best. Close-ups of faces, pets, or simple backgrounds really shine. Very dark or low-resolution photos will show less detail in the light.",
+    q: "Which photographs work best?",
+    a: "Clear, well-lit photographs with one main subject. Faces, pets and simple backgrounds show the most detail. Very dark or low-resolution photos show less.",
   },
   {
-    q: "How does delivery work?",
-    a: `We hand-make and ship your lithophane within an estimated ${PRODUCTION_DAYS} business days. ${SHIPPING_BLURB}.`,
+    q: "How long does it take?",
+    a: `Each piece is made to order and shipped within an estimated ${DAYS} business days. ${SHIPPING_BLURB}.`,
   },
   {
-    q: "What size is the frame?",
-    a: `Each lithophane is ${FRAME_LABEL} (about 6 × 4 in) in landscape orientation, a generous, displayable keepsake.`,
+    q: "What size is it?",
+    a: `${FRAME_LABEL} (about 6 × 4 in), in portrait or landscape.`,
   },
   {
-    q: "What is your return policy?",
-    a: "We offer 30-day returns. If something isn't right with your order, reach out and we'll make it good.",
+    q: "Can I return it?",
+    a: `Yes, within 30 days. If something is not right, write to us at ${CONTACT_EMAIL}.`,
   },
   {
-    q: "How do I send my photo?",
-    a: "You upload and crop your photo right here on this page before checkout. No email needed. We receive it automatically, attached to your order.",
+    q: "How do I send my photograph?",
+    a: "Upload and crop it on this site before you pay. It is attached to your order.",
   },
 ] as const;
 
+/**
+ * Plain accordion rows between hairlines. The panel opens by animating its
+ * grid row from 0fr to 1fr (CSS, so it can be interrupted mid-way), opening in
+ * 300ms and closing faster, in 180ms. Reduced motion: instant.
+ */
 export function Faq() {
-  const [open, setOpen] = useState<number | null>(0);
-  const reduce = useReducedMotion();
+  const [open, setOpen] = useState<number | null>(null);
 
   return (
-    <section
-      id="faq"
-      className="scroll-mt-20 border-t border-line bg-ivory py-20 md:py-28"
-    >
-      <div className="container-content max-w-3xl">
-        <Reveal>
-          <p className="eyebrow">FAQ</p>
-          <h2 className="mt-3 font-display text-4xl font-semibold tracking-tight text-balance">
-            Questions, answered
-          </h2>
-        </Reveal>
+    <section id="faq" aria-labelledby="faq-title" className="relative scroll-mt-24 py-28 md:py-40">
+      <div className="container-content grid gap-12 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-16">
+        <SectionHeading id="faq-title">Questions</SectionHeading>
 
-        <div className="mt-10 space-y-3">
-          {FAQS.map((item, i) => {
-            const isOpen = open === i;
-            const panelId = `faq-panel-${i}`;
-            const btnId = `faq-button-${i}`;
-            return (
-              <div
-                key={item.q}
-                className="overflow-hidden rounded-2xl bg-sand/70 shadow-soft"
-              >
-                <h3>
-                  <button
-                    id={btnId}
-                    type="button"
-                    aria-expanded={isOpen}
-                    aria-controls={panelId}
-                    onClick={() => setOpen(isOpen ? null : i)}
-                    className="flex w-full items-center justify-between gap-4 px-5 py-5 text-left transition-colors hover:text-amber-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber"
-                  >
-                    <span className="font-display text-lg font-medium">
-                      {item.q}
-                    </span>
-                    <ChevronIcon
-                      className={`shrink-0 text-muted transition-transform duration-300 ${
-                        isOpen ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
-                </h3>
-                <AnimatePresence initial={false}>
-                  {isOpen ? (
-                    <motion.div
-                      key="content"
-                      id={panelId}
-                      role="region"
-                      aria-labelledby={btnId}
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{
-                        duration: reduce ? 0 : 0.4,
-                        ease: EASE_OUT,
-                      }}
-                      className="overflow-hidden"
+        <Reveal>
+          <div className="border-b hairline">
+            {FAQS.map((item, i) => {
+              const isOpen = open === i;
+              const panelId = `faq-panel-${i}`;
+              const btnId = `faq-button-${i}`;
+              return (
+                <div key={item.q} className="border-t hairline">
+                  <h3>
+                    <button
+                      id={btnId}
+                      type="button"
+                      aria-expanded={isOpen}
+                      aria-controls={panelId}
+                      onClick={() => setOpen(isOpen ? null : i)}
+                      className="group flex min-h-[44px] w-full items-center justify-between gap-6 py-6 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber"
                     >
-                      <div className="px-5 pb-5 leading-relaxed text-muted">
-                        {item.a}
-                      </div>
-                    </motion.div>
-                  ) : null}
-                </AnimatePresence>
-              </div>
-            );
-          })}
-        </div>
+                      <span className="font-display text-xl font-light text-ivory transition-colors duration-150 group-hover:text-amber-soft md:text-2xl">
+                        {item.q}
+                      </span>
+                      {/* Plus that turns into a minus. */}
+                      <span aria-hidden className="relative h-3.5 w-3.5 shrink-0 text-amber-soft">
+                        <span className="absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-current" />
+                        <span
+                          className={`absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-current transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
+                            isOpen ? "scale-y-0" : "scale-y-100"
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  </h3>
+                  <div
+                    id={panelId}
+                    role="region"
+                    aria-labelledby={btnId}
+                    // React 18 has no typed `inert`; an empty string sets it.
+                    {...(isOpen ? {} : ({ inert: "" } as object))}
+                    className={`grid transition-[grid-template-rows,opacity] motion-reduce:transition-none ${
+                      isOpen
+                        ? "grid-rows-[1fr] opacity-100 duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                        : "grid-rows-[0fr] opacity-0 duration-[180ms] ease-[cubic-bezier(0.7,0,0.84,0)]"
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <p className="max-w-xl pb-7 pr-8 leading-relaxed text-bone/70 text-pretty">{item.a}</p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Reveal>
       </div>
     </section>
   );
