@@ -20,10 +20,10 @@ describe("totalCents", () => {
     expect(totalCents("color")).toBe(PRICE_CENTS + COLOR_UPCHARGE_CENTS);
   });
 
-  it("prices plate only at $25, keeping the colour upcharge", () => {
-    expect(PLATE_ONLY_PRICE_CENTS).toBe(2500);
-    expect(totalCents("standard", "none")).toBe(2500);
-    expect(totalCents("color", "none")).toBe(2500 + COLOR_UPCHARGE_CENTS);
+  it("prices plate only at $30, keeping the colour upcharge", () => {
+    expect(PLATE_ONLY_PRICE_CENTS).toBe(3000);
+    expect(totalCents("standard", "none")).toBe(3000);
+    expect(totalCents("color", "none")).toBe(3000 + COLOR_UPCHARGE_CENTS);
     expect(totalCents("standard", "black")).toBe(PRICE_CENTS);
   });
 
