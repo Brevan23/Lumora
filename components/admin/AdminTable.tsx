@@ -6,6 +6,7 @@ import {
 } from "@/lib/format";
 import type { Order } from "@/lib/types";
 import { BRAND } from "@/lib/constants";
+import { frameLabel } from "@/lib/pricing";
 import { FulfillButton } from "./FulfillButton";
 import { StlButton } from "./StlButton";
 import { AdhocStl } from "./AdhocStl";
@@ -109,8 +110,15 @@ export function AdminTable({ rows }: { rows: AdminRow[] }) {
                         <div className="text-muted">
                           {order.print_type === "color" ? "Full colour" : "Standard"}
                         </div>
-                        <div className="capitalize text-muted">
-                          {(order.frame_color ?? "black").replace("_", " ")} frame
+                        {/* Plate-only orders ship WITHOUT a frame — make that hard to miss. */}
+                        <div
+                          className={
+                            order.frame_color === "none"
+                              ? "font-semibold text-amber-deep"
+                              : "text-muted"
+                          }
+                        >
+                          {frameLabel(order.frame_color)}
                         </div>
                       </td>
                       <td className="px-4 py-4">

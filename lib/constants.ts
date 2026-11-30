@@ -5,8 +5,10 @@ export const BRAND = "Illuminate Memories";
 
 export const PRODUCT_NAME = "Custom Photo Lithophane";
 
-/** Live price in cents (CAD). */
+/** Live price in cents (CAD), framed. */
 export const PRICE_CENTS = 4500;
+/** Price in cents (CAD) for the plate on its own, without the frame. */
+export const PLATE_ONLY_PRICE_CENTS = 2500;
 /** Strike-through anchor price shown next to the live price. */
 export const ANCHOR_PRICE_CENTS = 6999;
 export const CURRENCY = "cad";

@@ -1,7 +1,11 @@
-import { COLOR_UPCHARGE_CENTS, PRICE_CENTS } from "@/lib/constants";
-import type { PrintType } from "@/lib/types";
+import { DEFAULT_FRAME_COLOR } from "@/lib/constants";
+import { productPriceCents } from "@/lib/pricing";
+import type { FrameColor, PrintType } from "@/lib/types";
 
 /** Product total in cents (shipping is resolved server-side at checkout). */
-export function totalCents(printType: PrintType): number {
-  return printType === "color" ? PRICE_CENTS + COLOR_UPCHARGE_CENTS : PRICE_CENTS;
+export function totalCents(
+  printType: PrintType,
+  frameColor: FrameColor = DEFAULT_FRAME_COLOR,
+): number {
+  return productPriceCents(printType, frameColor);
 }

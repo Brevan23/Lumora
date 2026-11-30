@@ -3,6 +3,7 @@ import { Resend } from "resend";
 import { requireEnv, getEnv } from "@/lib/env";
 import { formatMoney, formatAddressLines, formatShippingChoice } from "./format";
 import { BRAND, PRODUCTION_DAYS } from "./constants";
+import { frameLabel } from "./pricing";
 import type { Order } from "./types";
 
 let cached: Resend | null = null;
@@ -96,6 +97,7 @@ export async function sendCustomerEmail(order: Order): Promise<void> {
     <p style="margin:0 0 16px;line-height:1.6;">Thank you. Your payment was received and your custom photo lithophane is on its way into production.</p>
     <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;font-size:14px;color:${INK};">
       <tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Order</td><td><strong>#${orderRef(order.id)}</strong></td></tr>
+      <tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Item</td><td>${order.print_type === "color" ? "Full colour" : "Standard"}, ${frameLabel(order.frame_color).toLowerCase()}</td></tr>
       ${amount ? `<tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Total paid</td><td><strong>${amount}</strong></td></tr>` : ""}
       ${shippingRow(order)}
     </table>
@@ -142,7 +144,7 @@ export async function sendAdminEmail(
       <tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Order</td><td><strong>#${orderRef(order.id)}</strong> <span style="color:${MUTED};">(${order.id})</span></td></tr>
       ${shippingRow(order)}
       <tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Print</td><td>${order.print_type === "color" ? "Full colour (CMYK)" : "Standard (monochrome)"}</td></tr>
-      <tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Frame</td><td>${order.frame_color === "dark_gray" ? "Dark gray" : "Black"}</td></tr>
+      <tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Frame</td><td>${order.frame_color === "none" ? `<strong style="color:${AMBER};">${frameLabel(order.frame_color)}</strong>` : frameLabel(order.frame_color)}</td></tr>
       <tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Orientation</td><td style="text-transform:capitalize;">${order.orientation ?? "portrait"}</td></tr>
       <tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Name</td><td>${order.shipping_name ?? "-"}</td></tr>
       <tr><td style="padding:4px 16px 4px 0;color:${MUTED};">Email</td><td>${order.customer_email ?? "-"}</td></tr>
@@ -155,7 +157,7 @@ export async function sendAdminEmail(
     {
       from: fromAddress(),
       to,
-      subject: `New ${BRAND} order #${orderRef(order.id)}`,
+      subject: `New ${BRAND} order #${orderRef(order.id)}${order.frame_color === "none" ? " (plate only, no frame)" : ""}`,
       html: shell("New order", body),
     },
     { idempotencyKey: `order-${order.id}-admin` },

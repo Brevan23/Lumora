@@ -4,7 +4,8 @@ export type Orientation = "portrait" | "landscape";
 
 export type PrintType = "standard" | "color";
 
-export type FrameColor = "black" | "dark_gray";
+/** "none" = plate only: the lithophane sold without the frame. */
+export type FrameColor = "black" | "dark_gray" | "none";
 
 /** Destination chosen before Stripe Checkout. Each session only offers the rates for this country. */
 export type ShipCountry = "CA" | "US";

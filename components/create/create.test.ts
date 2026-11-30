@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { COLOR_UPCHARGE_CENTS, PRICE_CENTS } from "@/lib/constants";
+import { COLOR_UPCHARGE_CENTS, PLATE_ONLY_PRICE_CENTS, PRICE_CENTS } from "@/lib/constants";
+import { frameLabel, productName } from "@/lib/pricing";
 import { totalCents } from "./price";
 import {
   SPIN,
@@ -17,6 +18,22 @@ describe("totalCents", () => {
   it("matches the old order button: base price, +upcharge for full colour", () => {
     expect(totalCents("standard")).toBe(PRICE_CENTS);
     expect(totalCents("color")).toBe(PRICE_CENTS + COLOR_UPCHARGE_CENTS);
+  });
+
+  it("prices plate only at $25, keeping the colour upcharge", () => {
+    expect(PLATE_ONLY_PRICE_CENTS).toBe(2500);
+    expect(totalCents("standard", "none")).toBe(2500);
+    expect(totalCents("color", "none")).toBe(2500 + COLOR_UPCHARGE_CENTS);
+    expect(totalCents("standard", "black")).toBe(PRICE_CENTS);
+  });
+
+  it("names and labels plate-only orders so they are never framed by mistake", () => {
+    expect(productName("standard", "black")).toBe("Custom Photo Lithophane");
+    expect(productName("standard", "none")).toBe("Custom Photo Lithophane (Plate only, no frame)");
+    expect(productName("color", "none")).toBe("Custom Photo Lithophane (Full colour, Plate only, no frame)");
+    expect(frameLabel("none")).toBe("Plate only (no frame)");
+    expect(frameLabel("black")).toBe("Black frame");
+    expect(frameLabel(null)).toBe("Black frame");
   });
 });
 

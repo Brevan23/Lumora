@@ -2,8 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { formatMoney } from "@/lib/format";
+import { productPriceCents } from "@/lib/pricing";
 import {
   COLOR_UPCHARGE_CENTS,
+  DEFAULT_FRAME_COLOR,
   EXPRESS_SHIPPING_CENTS,
   PRODUCTION_DAYS,
   SHIPPING_BLURB,
@@ -96,7 +98,10 @@ export function CreateExperience() {
 
   const [lightOn, setLightOn] = useState(true);
   const [compare, setCompare] = useState(false);
-  const [frameOn, setFrameOn] = useState(true);
+  // The Frame toggle is a real order option: "Plate only" sells the plate on
+  // its own (frameColor "none") at the lower plate-only price.
+  const frameOn = flow.frameColor !== "none";
+  const setFrameOn = (on: boolean) => flow.setFrameColor(on ? DEFAULT_FRAME_COLOR : "none");
   const [phase, setPhase] = useState<StagePhase>("empty");
 
   const hasPhoto = flow.hasPhoto;
@@ -130,7 +135,10 @@ export function CreateExperience() {
     });
   };
 
-  const controlsDisabled = !hasPhoto;
+  // Locked while checkout opens: the request already carries the options, so a
+  // late click (e.g. Frame -> Plate only) must not make the screen disagree with
+  // what Stripe charges.
+  const controlsDisabled = !hasPhoto || uploading;
   // Before a photo there is nothing to light: show the switch off and inactive.
   const lightShown = hasPhoto && lightOn;
 
@@ -370,8 +378,8 @@ export function CreateExperience() {
                 className="mt-3 inline-flex rounded-full border border-[#fbf7f0]/12 p-1"
               >
                 {[
-                  { on: true, text: "In frame" },
-                  { on: false, text: "Plate only" },
+                  { on: true, text: `In frame, ${formatMoney(productPriceCents(flow.printType, DEFAULT_FRAME_COLOR)).replace(".00", "")}` },
+                  { on: false, text: `Plate only, ${formatMoney(productPriceCents(flow.printType, "none")).replace(".00", "")}` },
                 ].map((o) => (
                   <button
                     key={o.text}
@@ -389,6 +397,11 @@ export function CreateExperience() {
                   </button>
                 ))}
               </div>
+              <p className="mt-2 text-[13px] text-[#fbf7f0]/55">
+                {frameOn
+                  ? "Set in the backlit frame, ready to light up."
+                  : "The printed plate on its own, without the frame or light. Hold it up to a window or lamp."}
+              </p>
             </div>
 
             {/* Ship to: checkout only accepts addresses in the chosen country. */}

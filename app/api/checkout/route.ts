@@ -4,14 +4,12 @@ import { createPendingOrder, setOrderSessionId } from "@/lib/orders";
 import { requireEnv } from "@/lib/env";
 import {
   PHOTO_PATH_REGEX,
-  PRODUCT_NAME,
-  PRICE_CENTS,
   CURRENCY,
-  COLOR_UPCHARGE_CENTS,
   DEFAULT_ORIENTATION,
   DEFAULT_PRINT_TYPE,
   DEFAULT_FRAME_COLOR,
 } from "@/lib/constants";
+import { productName, productPriceCents } from "@/lib/pricing";
 import { parseShipCountry, shippingOptionsFor } from "@/lib/shipping";
 import type { Orientation, PrintType, FrameColor } from "@/lib/types";
 
@@ -50,12 +48,15 @@ export async function POST(req: Request) {
 
   const rawFrameColor = (body as { frameColor?: unknown })?.frameColor;
   const frameColor: FrameColor =
-    rawFrameColor === "black" || rawFrameColor === "dark_gray"
+    rawFrameColor === "black" ||
+    rawFrameColor === "dark_gray" ||
+    rawFrameColor === "none"
       ? rawFrameColor
       : DEFAULT_FRAME_COLOR;
 
-  const unitAmount =
-    printType === "color" ? PRICE_CENTS + COLOR_UPCHARGE_CENTS : PRICE_CENTS;
+  // Priced here from validated options only; the client's displayed total is
+  // never trusted.
+  const unitAmount = productPriceCents(printType, frameColor);
 
   const shipCountry = parseShipCountry(
     (body as { shipCountry?: unknown })?.shipCountry,
@@ -80,10 +81,7 @@ export async function POST(req: Request) {
             currency: CURRENCY,
             unit_amount: unitAmount,
             product_data: {
-              name:
-                printType === "color"
-                  ? `${PRODUCT_NAME} (Full colour)`
-                  : PRODUCT_NAME,
+              name: productName(printType, frameColor),
             },
           },
         },

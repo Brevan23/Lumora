@@ -11,7 +11,7 @@ import {
   STORAGE_BUCKET,
   SUPPORTED_INPUT_EXT,
 } from "@/lib/constants";
-import type { Orientation, PrintType, ShipCountry } from "@/lib/types";
+import type { FrameColor, Orientation, PrintType, ShipCountry } from "@/lib/types";
 import { waitForFreeShippingGate } from "@/lib/freeShippingGate";
 import { trackInitiateCheckout } from "@/lib/metaPixel";
 import { totalCents } from "./price";
@@ -79,6 +79,8 @@ export function useOrderFlow() {
   const [printType, setPrintType] = useState<PrintType>(DEFAULT_PRINT_TYPE);
   /** Destination country. Checkout locks the Stripe address + rates to it. */
   const [shipCountry, setShipCountry] = useState<ShipCountry>("CA");
+  /** "none" = plate only (cheaper, no frame). Priced again on the server. */
+  const [frameColor, setFrameColor] = useState<FrameColor>(DEFAULT_FRAME_COLOR);
 
   const croppedBlobRef = useRef<Blob | null>(null);
   const areaRef = useRef<Area | null>(null);
@@ -219,7 +221,7 @@ export function useOrderFlow() {
 
     // Product total only (dollars): the shipping rate is chosen on the Stripe
     // page, so it is deliberately left out of the reported value.
-    trackInitiateCheckout(totalCents(printType) / 100);
+    trackInitiateCheckout(totalCents(printType, frameColor) / 100);
 
     await waitForFreeShippingGate();
 
@@ -242,7 +244,7 @@ export function useOrderFlow() {
           photoPath: path,
           orientation,
           printType,
-          frameColor: DEFAULT_FRAME_COLOR,
+          frameColor,
           shipCountry,
         }),
       });
@@ -280,7 +282,9 @@ export function useOrderFlow() {
     setPrintType,
     shipCountry,
     setShipCountry,
-    totalCents: totalCents(printType),
+    frameColor,
+    setFrameColor,
+    totalCents: totalCents(printType, frameColor),
     handleFile,
     chooseFile,
     onCropComplete,

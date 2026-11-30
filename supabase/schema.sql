@@ -13,7 +13,7 @@ create table if not exists public.orders (
   status text not null default 'pending',          -- 'pending' | 'paid' | 'fulfilled'
   orientation text not null default 'portrait',      -- 'portrait' | 'landscape' (customer's frame choice)
   print_type text not null default 'standard',       -- 'standard' (monochrome) | 'color' (CMYK)
-  frame_color text not null default 'black',         -- 'black' | 'dark_gray'
+  frame_color text not null default 'black',         -- 'black' | 'dark_gray' | 'none' (plate only, no frame)
   photo_path text not null,                          -- uploads/<uuid>.jpg
   stripe_session_id text,                            -- written back in /api/checkout
   customer_email text,                               -- session.customer_details.email
